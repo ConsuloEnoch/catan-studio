@@ -1,6 +1,6 @@
 # Catan Studio (based on Catan Coach)
 
-> **中文说明与快速启动**请见 [README_STUDIO.md](./README_STUDIO.md)（运行 `.\start_studio.ps1` 启动深海暗金工作台、中英双语切换、开局热力图、实时胜率条与赛后复盘）。
+> **中文说明与快速启动**请见 [README_STUDIO.md](./README_STUDIO.md)（运行 `.\start_studio.ps1` 启动工作台、中英双语切换、开局热力图、实时胜率条与赛后复盘）。
 > 本仓库基于 [`JeFaisLeCafe/catan-coach`](https://github.com/JeFaisLeCafe/catan-coach) 与 [`bcollazo/catanatron`](https://github.com/bcollazo/catanatron) 二次开发，遵循 **GPL-3.0-or-later**（见 [LICENSE](./LICENSE)）。
 
 ---
