@@ -6,9 +6,11 @@ import type {
   Color,
   GameAction,
   GameState,
+  GameTimelineResponse,
   LiveAnalysis,
   PositionLines,
   SearchSnapshot,
+  WinProbabilitiesResponse,
 } from "./api.types";
 
 /** A registry key, e.g. "CATANATRON" or "AB". The server decides what exists. */
@@ -47,6 +49,11 @@ export interface SavedGame {
   state_index: number;
   status: "in_progress" | "finished";
   winning_color: Color | null;
+  human_color?: Color | null;
+  turn_count?: number;
+  vps?: Partial<Record<Color, number>>;
+  colors?: Color[];
+  vps_to_win?: number;
 }
 
 type CreateGameOptions = {
@@ -63,8 +70,49 @@ export async function getPlayers(): Promise<PlayerEntry[]> {
   return response.data;
 }
 
-export async function getGames(): Promise<SavedGame[]> {
-  const response = await axios.get<SavedGame[]>(API_URL + "/api/games");
+export async function getGames(details = false): Promise<SavedGame[]> {
+  const response = details
+    ? await axios.get<SavedGame[]>(API_URL + "/api/games", {
+        params: { details: "1" },
+      })
+    : await axios.get<SavedGame[]>(API_URL + "/api/games");
+  return response.data;
+}
+
+export async function deleteGame(gameId: string): Promise<void> {
+  await axios.delete(`${API_URL}/api/games/${gameId}`);
+}
+
+export async function branchGame(
+  gameId: string,
+  stateIndex: number,
+): Promise<{ game_id: string; state_index: number }> {
+  const response = await axios.post<{ game_id: string; state_index: number }>(
+    `${API_URL}/api/games/${gameId}/branch`,
+    { state_index: stateIndex },
+  );
+  return response.data;
+}
+
+export async function getWinProbabilities(
+  gameId: string,
+  stateIndex?: number,
+): Promise<WinProbabilitiesResponse> {
+  const response = await axios.get<WinProbabilitiesResponse>(
+    `${API_URL}/api/games/${gameId}/win-probabilities`,
+    {
+      params: stateIndex !== undefined ? { state_index: stateIndex } : undefined,
+    },
+  );
+  return response.data;
+}
+
+export async function getTimeline(
+  gameId: string,
+): Promise<GameTimelineResponse> {
+  const response = await axios.get<GameTimelineResponse>(
+    `${API_URL}/api/games/${gameId}/timeline`,
+  );
   return response.data;
 }
 
@@ -112,9 +160,10 @@ export async function getPositionLines(
   return response.data;
 }
 
-export async function getAnalysis(gameId: string): Promise<LiveAnalysis> {
+export async function getAnalysis(gameId: string, stateIndex: number): Promise<LiveAnalysis> {
   const response = await axios.get<LiveAnalysis>(
     `${API_URL}/api/games/${gameId}/analysis`,
+    { params: { state_index: stateIndex } },
   );
   return response.data;
 }
@@ -170,11 +219,12 @@ export async function resumeSearch(
   return response.data;
 }
 
-/** action=undefined means bot action */
-export async function postAction(gameId: string, action?: GameAction) {
+/** The server only accepts a bot tick or a human choice at the displayed ply. */
+export async function postAction(gameId: string, stateIndex: number, action?: GameAction) {
   const response = await axios.post<GameState>(
     `${API_URL}/api/games/${gameId}/actions`,
     action,
+    { params: { state_index: stateIndex } },
   );
   return response.data;
 }

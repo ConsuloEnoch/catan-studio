@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import memoize from "fast-memoize";
 import { useMediaQuery, useTheme } from "@mui/material";
@@ -16,16 +16,13 @@ import Board from "./Board";
 import type {
   GameAction,
   MoveRobberAction,
+  OpeningNodeScore,
   TileCoordinate,
 } from "../utils/api.types";
 import { robberActionsForTile } from "../utils/robber";
 import RobberChoice from "../components/RobberChoice";
 import type { BoardHighlight } from "../utils/boardTarget";
 
-/**
- * Returns object representing actions to be taken if click on node.
- * @returns {3 => ["BLUE", "BUILD_CITY", 3], ...}
- */
 function buildNodeActions(state: CatanState) {
   if (!state.gameState) throw new Error("GameState is not ready!");
 
@@ -34,16 +31,13 @@ function buildNodeActions(state: CatanState) {
   }
 
   const nodeActions: Record<number, GameAction> = {};
-  const buildInitialSettlementActions = state.gameState.is_initial_build_phase
-    ? state.gameState.current_playable_actions.filter(
-        (action) => action[1] === "BUILD_SETTLEMENT",
-      )
-    : [];
   const inInitialBuildPhase = state.gameState.is_initial_build_phase;
   if (inInitialBuildPhase) {
-    buildInitialSettlementActions.forEach((action) => {
-      nodeActions[action[2]] = action;
-    });
+    state.gameState.current_playable_actions
+      .filter((action) => action[1] === "BUILD_SETTLEMENT")
+      .forEach((action) => {
+        nodeActions[action[2]] = action;
+      });
   } else if (state.isBuildingSettlement) {
     state.gameState.current_playable_actions
       .filter((action) => action[1] === "BUILD_SETTLEMENT")
@@ -67,17 +61,13 @@ function buildEdgeActions(state: CatanState) {
   }
 
   const edgeActions: Record<`${number},${number}`, GameAction> = {};
-  const buildInitialRoadActions = state.gameState.is_initial_build_phase
-    ? state.gameState.current_playable_actions.filter(
-        (action) => action[1] === "BUILD_ROAD",
-      )
-    : [];
   const inInitialBuildPhase = state.gameState.is_initial_build_phase;
   if (inInitialBuildPhase) {
-    buildInitialRoadActions.forEach((action) => {
-      edgeActions[`${action[2][0]},${action[2][1]}`] = action;
-      console.log(Object.keys(edgeActions), action);
-    });
+    state.gameState.current_playable_actions
+      .filter((action) => action[1] === "BUILD_ROAD")
+      .forEach((action) => {
+        edgeActions[`${action[2][0]},${action[2][1]}`] = action;
+      });
   } else if (state.isBuildingRoad || state.isRoadBuilding) {
     state.gameState.current_playable_actions
       .filter((action) => action[1] === "BUILD_ROAD")
@@ -91,57 +81,85 @@ function buildEdgeActions(state: CatanState) {
 type ZoomableBoardProps = {
   replayMode: boolean;
   highlight?: BoardHighlight;
+  hasRightDrawer?: boolean;
+  bottomInset?: number;
+  openingNodes?: OpeningNodeScore[];
+  onHoverNode?: (nodeId: number | null) => void;
 };
 
 export default function ZoomableBoard({
   replayMode,
   highlight,
+  hasRightDrawer = false,
+  bottomInset = 136,
+  openingNodes,
+  onHoverNode,
 }: ZoomableBoardProps) {
   const { gameId } = useParams();
   const { state, dispatch } = useContext(store);
   const { width, height } = useWindowSize();
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(
+    null,
+  );
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up("md"));
   const wide = useMediaQuery(theme.breakpoints.up("lg"));
-  const leftInset = desktop ? 260 : 0;
-  const rightInset = wide && replayMode ? 340 : 0;
+  const leftInset = desktop ? 272 : 0;
+  const rightInset = wide && (replayMode || hasRightDrawer) ? 356 : 0;
   const [show, setShow] = useState(false);
   const [robberChoices, setRobberChoices] = useState<MoveRobberAction[] | null>(
     null,
   );
   const gameState = state.gameState;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 40 && rect.height > 40) {
+        setBoxSize({ width: rect.width, height: rect.height });
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [gameState?.game.id]);
+
   if (!gameState) throw new Error("GameState is not ready!");
   if (!gameId) throw new Error("expecting gameId in URL");
 
-  // https://stackoverflow.com/questions/61255053/react-usecallback-with-parameter
   const buildOnNodeClick = useCallback(
-    memoize((id, action) => async () => {
-      console.log("Clicked Node ", id, action);
+    memoize((_id, action) => async () => {
       if (action) {
-        const gameState = await postAction(gameId, action);
-        dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
+        const next = await postAction(gameId, gameState.state_index, action);
+        dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
       }
     }),
-    [],
+    [gameId, gameState.state_index, dispatch],
   );
   const buildOnEdgeClick = useCallback(
-    memoize((id, action) => async () => {
-      console.log("Clicked Edge ", id, action);
+    memoize((_id, action) => async () => {
       if (action) {
-        const gameState = await postAction(gameId, action);
-        dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
+        const next = await postAction(gameId, gameState.state_index, action);
+        dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
       }
     }),
-    [],
+    [gameId, gameState.state_index, dispatch],
   );
   const playRobber = useCallback(
     (action: MoveRobberAction) => {
       setRobberChoices(null);
-      postAction(gameId, action).then((next) => {
+      postAction(gameId, gameState.state_index, action).then((next) => {
         dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
       });
     },
-    [dispatch, gameId],
+    [dispatch, gameId, gameState.state_index],
   );
   const handleTileClick = useCallback(
     (coordinate: TileCoordinate) => {
@@ -172,20 +190,24 @@ export default function ZoomableBoard({
   );
 
   useEffect(() => {
-    setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setShow(true);
-    }, 300);
+    }, 100);
+    return () => window.clearTimeout(timer);
   }, []);
 
-  if (!width || !height) return;
+  if (!width || !height) return null;
+
+  const boardW = boxSize ? boxSize.width : Math.max(240, width - leftInset - rightInset);
+  const boardH = boxSize ? boxSize.height : Math.max(200, height - 58 - bottomInset);
 
   return (
-    <TransformWrapper>
-      <div className="board-container">
+    <TransformWrapper minScale={0.65} maxScale={2.4}>
+      <div className="board-container" ref={containerRef}>
         <TransformComponent>
           <Board
-            width={width}
-            height={height}
+            width={boardW}
+            height={boardH}
             buildOnNodeClick={buildOnNodeClick}
             buildOnEdgeClick={buildOnEdgeClick}
             handleTileClick={handleTileClick}
@@ -194,11 +216,15 @@ export default function ZoomableBoard({
             replayMode={replayMode}
             show={show}
             gameState={gameState}
-            leftInset={leftInset}
-            rightInset={rightInset}
+            leftInset={0}
+            rightInset={0}
+            topInset={0}
+            bottomInset={0}
             isMovingRobber={state.isMovingRobber}
             robberCoordinates={robberCoordinates}
             highlight={highlight}
+            openingNodes={openingNodes}
+            onHoverNode={onHoverNode}
           />
         </TransformComponent>
       </div>

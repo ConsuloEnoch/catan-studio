@@ -7,9 +7,12 @@ import {
   Button,
   Typography,
 } from "@mui/material";
-import "./ResourceSelector.scss";
+
+import { RESOURCE_COLORS, resourceName, useLocale } from "../i18n";
 import type { ResourceCard } from "../utils/api.types";
 import { RESOURCE_ORDER } from "../utils/resources";
+
+import "./ResourceSelector.scss";
 
 type SelectorOption = ResourceCard | ResourceCard[];
 
@@ -28,6 +31,7 @@ export default function ResourceSelector({
   onSelect,
   mode,
 }: ResourceSelectorProps) {
+  const { locale, isZh } = useLocale();
   const isSingleResourceOption = (
     option: SelectorOption,
   ): option is ResourceCard => !Array.isArray(option);
@@ -48,13 +52,8 @@ export default function ResourceSelector({
       : yearOfPlentyOptions;
 
     return filteredOptions.sort((a: ResourceCard[], b: ResourceCard[]) => {
-      const aFirstResource = a[0];
-      const bFirstResource = b[0];
-      if (aFirstResource !== bFirstResource) {
-        return (
-          RESOURCE_ORDER.indexOf(aFirstResource) -
-          RESOURCE_ORDER.indexOf(bFirstResource)
-        );
+      if (a[0] !== b[0]) {
+        return RESOURCE_ORDER.indexOf(a[0]) - RESOURCE_ORDER.indexOf(b[0]);
       }
       if (a.length === 2 && b.length === 2) {
         return RESOURCE_ORDER.indexOf(a[1]) - RESOURCE_ORDER.indexOf(b[1]);
@@ -64,8 +63,13 @@ export default function ResourceSelector({
   }, [options, mode]);
 
   const getResourceSpan = (resource: ResourceCard) => (
-    <span className={`resource-name ${resource.toLowerCase()}`}>
-      {resource}
+    <span
+      style={{
+        color: RESOURCE_COLORS[resource],
+        fontWeight: 700,
+      }}
+    >
+      {resourceName(resource, locale)}
     </span>
   );
 
@@ -77,14 +81,14 @@ export default function ResourceSelector({
       return (
         <>
           {getResourceSpan(option[0])}
-          <span className="plus">x1</span>
+          <span className="plus"> ×1</span>
         </>
       );
     }
     return (
       <>
         {getResourceSpan(option[0])}
-        <span className="plus">+</span>
+        <span className="plus"> + </span>
         {getResourceSpan(option[1])}
       </>
     );
@@ -100,8 +104,12 @@ export default function ResourceSelector({
     >
       <DialogTitle>
         {mode === "monopoly"
-          ? "Select Resource to Monopolize"
-          : "Select Resources for Year of Plenty"}
+          ? isZh
+            ? "选择要垄断的资源"
+            : "Select Resource to Monopolize"
+          : isZh
+            ? "丰收年 · 选择领取资源"
+            : "Select Resources for Year of Plenty"}
       </DialogTitle>
       <DialogContent>
         <div className="resource-grid">
@@ -111,6 +119,11 @@ export default function ResourceSelector({
               variant="contained"
               className="resource-button"
               onClick={() => onSelect(option)}
+              style={{
+                background: "rgba(255, 255, 255, 0.06)",
+                color: "#f4f1ea",
+                border: "1px solid rgba(255,255,255,0.12)",
+              }}
             >
               <Typography variant="body2">
                 {optionToResourceSpan(option)}
@@ -120,9 +133,7 @@ export default function ResourceSelector({
         </div>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} className="cancel-button">
-          Cancel
-        </Button>
+        <Button onClick={onClose}>{isZh ? "取消" : "Cancel"}</Button>
       </DialogActions>
     </Dialog>
   );

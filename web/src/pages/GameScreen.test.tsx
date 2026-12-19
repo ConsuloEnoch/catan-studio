@@ -1,4 +1,5 @@
-import { StrictMode, useContext } from "react";
+import { StrictMode, useContext, useEffect } from "react";
+import ACTIONS from "../actions";
 import {
   act,
   cleanup,
@@ -11,12 +12,15 @@ import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { LocaleProvider } from "../i18n";
 import { StateProvider, store } from "../store";
 import type { GameState } from "../utils/api.types";
 import {
   getAnalysis,
   getSearch,
   getState,
+  getTimeline,
+  getWinProbabilities,
   postAction,
   resumeSearch,
   startSearch,
@@ -35,6 +39,8 @@ vi.mock("../utils/apiClient", () => ({
   getState: vi.fn(),
   postAction: vi.fn(),
   getAnalysis: vi.fn(),
+  getWinProbabilities: vi.fn().mockResolvedValue(null),
+  getTimeline: vi.fn().mockResolvedValue(null),
   startSearch: vi.fn(),
   getSearch: vi.fn(),
   stopSearch: vi.fn(),
@@ -90,22 +96,24 @@ function renderGameScreen({
   strictMode?: boolean;
 } = {}) {
   const screen = (
-    <ThemeProvider theme={theme}>
-      <StateProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <NavigationProbe />
-          <Routes>
-            <Route
-              path={routePath}
-              element={<GameScreen replayMode={replayMode} />}
-            />
-            <Route path="/replays/:gameId" element={<div>Replay</div>} />
-            <Route path="/home" element={<div>Home page</div>} />
-          </Routes>
-        </MemoryRouter>
-        <StateIndexProbe />
-      </StateProvider>
-    </ThemeProvider>
+    <LocaleProvider initialLocale="en">
+      <ThemeProvider theme={theme}>
+        <StateProvider>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <NavigationProbe />
+            <Routes>
+              <Route
+                path={routePath}
+                element={<GameScreen replayMode={replayMode} />}
+              />
+              <Route path="/replays/:gameId" element={<div>Replay</div>} />
+              <Route path="/home" element={<div>Home page</div>} />
+            </Routes>
+          </MemoryRouter>
+          <StateIndexProbe />
+        </StateProvider>
+      </ThemeProvider>
+    </LocaleProvider>
   );
   return render(strictMode ? <StrictMode>{screen}</StrictMode> : screen);
 }
@@ -171,7 +179,7 @@ test("advances a persisted bot turn and publishes the returned state", async () 
   renderGameScreen({ strictMode: true });
 
   expect(await screen.findByTestId("board")).toBeInTheDocument();
-  expect(postAction).toHaveBeenCalledWith("game-123");
+  expect(postAction).toHaveBeenCalledWith("game-123", 12);
   expect(postAction).toHaveBeenCalledOnce();
 
   vi.useFakeTimers();
@@ -189,6 +197,42 @@ test("advances a persisted bot turn and publishes the returned state", async () 
   expect(dispatchSnackbar).toHaveBeenCalledOnce();
 });
 
+test("waits for the live head after leaving a bot ply in the same replay", async () => {
+  const pending = deferred<GameState>();
+  vi.mocked(getState).mockReturnValue(pending.promise);
+  function HistoricalPosition() {
+    const { dispatch } = useContext(store);
+    const navigate = useNavigate();
+    useEffect(() => {
+      dispatch({
+        type: ACTIONS.SET_GAME_STATE,
+        data: makeGameState({ state_index: 5, current_color: "RED" }),
+      });
+    }, [dispatch]);
+    return <button onClick={() => navigate("/games/game-123")}>Resume</button>;
+  }
+  render(
+    <LocaleProvider initialLocale="en">
+      <ThemeProvider theme={theme}>
+        <StateProvider>
+          <MemoryRouter initialEntries={["/replays/game-123"]}>
+            <Routes>
+              <Route path="/replays/:gameId" element={<HistoricalPosition />} />
+              <Route path="/games/:gameId" element={<GameScreen replayMode={false} />} />
+            </Routes>
+          </MemoryRouter>
+        </StateProvider>
+      </ThemeProvider>
+    </LocaleProvider>,
+  );
+  fireEvent.click(screen.getByText("Resume"));
+  expect(screen.queryByTestId("board")).toBeNull();
+  expect(postAction).not.toHaveBeenCalled();
+  await act(async () => pending.resolve(baseState));
+  expect(screen.getByRole("button", { name: "ROLL" })).toBeEnabled();
+  expect(postAction).not.toHaveBeenCalled();
+});
+
 test("does not advance bot state retained from another game", async () => {
   vi.mocked(getState).mockResolvedValue(
     makeGameState({
@@ -204,7 +248,8 @@ test("does not advance bot state retained from another game", async () => {
 
   renderGameScreen();
 
-  expect(await screen.findByTestId("board")).toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByTestId("board")).toBeNull();
   expect(postAction).not.toHaveBeenCalled();
 });
 
@@ -295,6 +340,8 @@ test("defaults live play to Challenge Mode without fetching Analysis", async () 
   ).not.toBeChecked();
   expect(screen.queryByText("ROLL 51.0%")).not.toBeInTheDocument();
   expect(getAnalysis).not.toHaveBeenCalled();
+  expect(getTimeline).not.toHaveBeenCalled();
+  expect(getWinProbabilities).not.toHaveBeenCalled();
   expect(postAction).not.toHaveBeenCalled();
 });
 
@@ -307,23 +354,25 @@ test("Coach Mode ranks Actions and Challenge Mode hides them again", async () =>
   fireEvent.click(coachModeSwitch());
 
   expect(coachModeSwitch()).toBeChecked();
-  expect(await screen.findAllByText("ROLL 51.0%")).not.toHaveLength(0);
-  expect(screen.getAllByText("END_TURN 40.0%").length).toBeGreaterThan(0);
+  expect(getWinProbabilities).toHaveBeenCalledWith("game-123", baseState.state_index);
+  expect(await screen.findAllByText("Roll")).not.toHaveLength(0);
+  expect(screen.getAllByText("51.0%").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("End turn").length).toBeGreaterThan(0);
   expect(
     screen.getAllByText(
       "No trained model is available; using the vp-share Baseline.",
     ).length,
   ).toBeGreaterThan(0);
   expect(
-    screen.getAllByText("Seat BLUE · vp-share(T=2.0)").length,
+    screen.getAllByText("Seat Blue · vp-share(T=2.0)").length,
   ).toBeGreaterThan(0);
-  expect(getAnalysis).toHaveBeenCalledWith("game-123");
+  expect(getAnalysis).toHaveBeenCalledWith("game-123", 12);
   expect(postAction).not.toHaveBeenCalled();
 
   fireEvent.click(coachModeSwitch());
 
   expect(coachModeSwitch()).not.toBeChecked();
-  expect(screen.queryByText("ROLL 51.0%")).not.toBeInTheDocument();
+  expect(screen.queryByText("51.0%")).not.toBeInTheDocument();
   expect(window.localStorage.getItem("catan-coach.playMode.game-123")).toBe(
     "challenge",
   );
@@ -338,8 +387,8 @@ test("restores Coach Mode for a game after reload", async () => {
   expect(
     await screen.findByRole("switch", { name: "Coach Mode", checked: true }),
   ).toBeChecked();
-  expect(await screen.findAllByText("ROLL 51.0%")).not.toHaveLength(0);
-  expect(getAnalysis).toHaveBeenCalledWith("game-123");
+  expect(await screen.findAllByText("51.0%")).not.toHaveLength(0);
+  expect(getAnalysis).toHaveBeenCalledWith("game-123", 12);
 });
 
 test("presents a forced Action as forced instead of a choice", async () => {
@@ -446,7 +495,7 @@ test("search keeps digging without blocking Actions", async () => {
 
   expect(await screen.findAllByText(/4 simulations/)).not.toHaveLength(0);
   expect(screen.getAllByText(/3 plies ahead/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("ROLL 62.0%").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("62.0%").length).toBeGreaterThan(0);
   expect(screen.queryByText(/depth/i)).not.toBeInTheDocument();
   expect(
     screen.queryByRole("radio", { name: "5 seconds" }),
@@ -478,7 +527,7 @@ test("stopping a continuous search keeps the latest ranking", async () => {
 
   expect(stopSearch).toHaveBeenCalledWith("game-123", "job-1");
   expect(screen.getAllByText(/3 simulations/).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("ROLL 51.0%").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("51.0%").length).toBeGreaterThan(0);
   expect(
     screen.queryByRole("button", { name: "Stop" }),
   ).not.toBeInTheDocument();
@@ -524,6 +573,8 @@ test("a human Action cancels the search for the previous Position", async () => 
   fireEvent.click(screen.getByRole("button", { name: "ROLL" }));
 
   await waitFor(() => {
+    expect(postAction).toHaveBeenCalledWith("game-123", 12, ["BLUE", "ROLL", null]);
+    expect(getWinProbabilities).toHaveBeenCalledWith("game-123", 13);
     expect(stopSearch).toHaveBeenCalledWith("game-123", "job-1", {
       cancel: true,
     });

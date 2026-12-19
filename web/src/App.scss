@@ -1,7 +1,61 @@
+@use "./variables.scss";
+
 * {
   box-sizing: border-box;
 }
 
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: variables.$bg-abyss;
+  color: variables.$text-primary;
+  font-family:
+    "Inter",
+    "Noto Sans SC",
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
 .logo {
-  font-family: "Bungee Inline", sans-serif;
+  font-family:
+    "Cinzel",
+    "Noto Sans SC",
+    "Microsoft YaHei",
+    serif;
+  letter-spacing: 0.04em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined dark-ocean scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 181, 194, 0.42) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(168, 181, 194, 0.36);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(224, 179, 84, 0.65);
 }

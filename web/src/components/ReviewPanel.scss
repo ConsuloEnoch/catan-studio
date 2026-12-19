@@ -1,10 +1,12 @@
+@use "../variables.scss";
+
 .review-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
-  color: #f3f0e8;
-  font-size: 0.84rem;
+  color: variables.$text-primary;
+  font-size: 0.82rem;
 
   h3,
   p {
@@ -12,11 +14,25 @@
   }
 }
 
-.review-notice,
+.review-notice {
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+  color: variables.$gold-bright;
+  background: rgba(224, 179, 84, 0.1);
+  border: 1px solid rgba(224, 179, 84, 0.25);
+}
+
 .review-meta,
-.review-score,
+.review-score {
+  color: variables.$text-secondary;
+  font-size: 0.75rem;
+}
+
 .review-best {
-  color: #b7b1a4;
+  color: variables.$emerald;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .review-sort {
@@ -24,20 +40,26 @@
   gap: 6px;
 
   button {
-    border: 1px solid rgb(255 255 255 / 12%);
-    background: transparent;
-    color: #f3f0e8;
+    border: 1px solid variables.$border-subtle;
+    background: rgba(255, 255, 255, 0.03);
+    color: variables.$text-secondary;
     border-radius: 999px;
     padding: 4px 10px;
     font: inherit;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: all 140ms ease;
+
+    &:hover {
+      color: variables.$text-primary;
+    }
   }
 
   button[aria-pressed="true"] {
     border-color: transparent;
-    background: #e6c36a;
-    color: #1c1406;
+    background: variables.$gold;
+    color: variables.$gold-ink;
     font-weight: 700;
   }
 }
@@ -46,8 +68,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow: auto;
-  min-height: 0;
 }
 
 .review-decision {
@@ -55,21 +75,23 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 4px;
   margin-bottom: 8px;
   padding: 10px 12px;
   color: inherit;
   text-align: left;
-  background: rgb(255 255 255 / 3%);
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 14px;
-  box-shadow: inset 3px 0 0 #7dcea0;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid variables.$border-subtle;
+  border-radius: 13px;
+  box-shadow: inset 3px 0 0 variables.$emerald;
   cursor: pointer;
   font: inherit;
+  transition: all 140ms ease;
 
-  &:hover {
-    border-color: rgb(230 195 106 / 70%);
-    background: rgb(230 195 106 / 10%);
+  &:hover,
+  &.is-active {
+    border-color: rgba(224, 179, 84, 0.65);
+    background: rgba(224, 179, 84, 0.09);
   }
 }
 
@@ -78,33 +100,40 @@
   width: 100%;
   justify-content: space-between;
   gap: 8px;
-  color: #b7b1a4;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: variables.$text-muted;
+  font-size: 0.7rem;
+}
+
+.review-grade {
+  font-weight: 700;
+  &.is-best {
+    color: variables.$emerald;
+  }
+  &.is-near-tie {
+    color: variables.$text-secondary;
+  }
+  &.is-mistake {
+    color: variables.$amber;
+  }
+  &.is-blunder {
+    color: variables.$coral;
+  }
 }
 
 .review-played {
-  font-weight: 650;
-}
-
-.review-score,
-.review-best {
-  font-size: 0.78rem;
+  font-weight: 700;
+  color: variables.$text-primary;
 }
 
 .grade-best {
-  box-shadow: inset 3px 0 0 #7dcea0;
+  box-shadow: inset 3px 0 0 variables.$emerald;
 }
-
 .grade-near-tie {
-  box-shadow: inset 3px 0 0 #b7b1a4;
+  box-shadow: inset 3px 0 0 variables.$text-muted;
 }
-
 .grade-mistake {
-  box-shadow: inset 3px 0 0 #e6b15a;
+  box-shadow: inset 3px 0 0 variables.$amber;
 }
-
 .grade-blunder {
-  box-shadow: inset 3px 0 0 #ff7a7a;
+  box-shadow: inset 3px 0 0 variables.$coral;
 }

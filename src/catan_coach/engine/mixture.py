@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -70,7 +71,8 @@ def player_count(paths: Sequence[Path | str]) -> int:
     return count
 
 
-def materialize_mixture(paths: Sequence[Path | str], work: Path) -> MaterializedMixture:
+@contextmanager
+def materialize_mixture(paths: Sequence[Path | str], work: Path) -> Iterator[MaterializedMixture]:
     """Copy train and validation rows into on-disk arrays.
 
     Game ids are not renumbered: each row already carries the split it was
@@ -85,23 +87,30 @@ def materialize_mixture(paths: Sequence[Path | str], work: Path) -> Materialized
     if validation_rows == 0:
         raise ValueError("Corpus has no validation games")
     work.mkdir(parents=True, exist_ok=True)
-    train_features = _open(work / "train-features.npy", train_rows, width)
-    validation_features = _open(work / "validation-features.npy", validation_rows, width)
-    train_won = np.lib.format.open_memmap(
-        work / "train-won.npy", mode="w+", dtype=np.float32, shape=(train_rows,)
-    )
-    validation_won = np.lib.format.open_memmap(
-        work / "validation-won.npy", mode="w+", dtype=np.float32, shape=(validation_rows,)
-    )
-    _fill(files, train_features, train_won, validation_features, validation_won)
-    return MaterializedMixture(
-        train_features=train_features,
-        train_won=train_won,
-        validation_features=validation_features,
-        validation_won=validation_won,
-        n_games=games,
-        n_players=players,
-    )
+    # Windows cannot unlink mapped files. Register each handle as soon as it
+    # opens so partial construction and exceptional exits close them too.
+    with ExitStack() as stack:
+
+        def mapped(name: str, *shape: int) -> np.ndarray:
+            array = np.lib.format.open_memmap(work / name, mode="w+", dtype=np.float32, shape=shape)
+            mapping = getattr(array, "_mmap", None)
+            if mapping is not None:
+                stack.callback(mapping.close)
+            return array
+
+        train_features = mapped("train-features.npy", train_rows, width)
+        validation_features = mapped("validation-features.npy", validation_rows, width)
+        train_won = mapped("train-won.npy", train_rows)
+        validation_won = mapped("validation-won.npy", validation_rows)
+        _fill(files, train_features, train_won, validation_features, validation_won)
+        yield MaterializedMixture(
+            train_features=train_features,
+            train_won=train_won,
+            validation_features=validation_features,
+            validation_won=validation_won,
+            n_games=games,
+            n_players=players,
+        )
 
 
 def _corpus_files(paths: Sequence[Path | str]) -> list[tuple[int, Path]]:
@@ -192,7 +201,3 @@ def _flush(array: np.ndarray) -> None:
     flush = getattr(array, "flush", None)
     if callable(flush):
         flush()
-
-
-def _open(path: Path, rows: int, width: int) -> np.ndarray:
-    return np.lib.format.open_memmap(path, mode="w+", dtype=np.float32, shape=(rows, width))

@@ -9,8 +9,9 @@ export type GameActionRecord =
   // These are the special cases
   | [RollGameAction, [number, number]]
   | [DiscardGameAction, ResourceCard]
+  | [[Color, "DISCARD_RESOURCE", null], null]
   | [MoveRobberAction, ResourceCard | null]
-  | [BuyDevelopmentCardAction, DevelopmentCard]
+  | [BuyDevelopmentCardAction, DevelopmentCard | VictoryPointCard | null]
   // These are deterministic and carry no extra info
   | [BuildSettlementAction, null]
   | [BuildCityAction, null]
@@ -265,6 +266,70 @@ export type BlunderReport = {
   through_index: number;
   head_index: number;
   decisions: ReviewedDecision[];
+};
+
+export type SeatWinProbability = {
+  color: Color;
+  win_probability: number;
+  delta: number;
+  reasons: AnalysisReason[];
+};
+
+export type OpeningNodeScore = {
+  node_id: number;
+  action: string;
+  summary: string;
+  win_probability: number;
+  loss: number;
+  pips: number;
+  resources: ResourceCard[];
+  port: string | null;
+  rank: number;
+};
+
+export type WinProbabilitiesResponse = {
+  state_index: number;
+  model: string;
+  fallback: boolean;
+  notice: string | null;
+  win_probabilities: Partial<Record<Color, number>>;
+  deltas: Partial<Record<Color, number>>;
+  seats: SeatWinProbability[];
+  is_opening_settlement: boolean;
+  opening_nodes: OpeningNodeScore[];
+};
+
+export type TimelinePoint = {
+  ply: number;
+  turn: number;
+  actor: Color | null;
+  action_type: string | null;
+  detail: string | null;
+  dice_total: number | null;
+  played: string | null;
+  win_probs: Partial<Record<Color, number>>;
+  luck_delta: Partial<Record<Color, number>>;
+};
+
+export type SeatLuckSummary = {
+  net_luck: number;
+  biggest_gain: number;
+  biggest_gain_ply: number | null;
+  biggest_drop: number;
+  biggest_drop_ply: number | null;
+};
+
+export type GameTimelineResponse = {
+  game_id: string;
+  model: string;
+  fallback: boolean;
+  notice: string | null;
+  colors: Color[];
+  human_color: Color | null;
+  head_index: number;
+  points: TimelinePoint[];
+  luck_summary: Partial<Record<Color, SeatLuckSummary>>;
+  dice_histogram: Record<string, number>;
 };
 const DIRECTIONS = [
   "NORTH",

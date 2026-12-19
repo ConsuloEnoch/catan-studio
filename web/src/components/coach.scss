@@ -1,44 +1,54 @@
+@use "../variables.scss";
+
 .panel-heading {
   h3 {
     margin: 0;
-    color: #f3f0e8;
-    font-size: 1rem;
-    font-weight: 650;
+    color: variables.$text-primary;
+    font-size: 0.96rem;
+    font-weight: 700;
     letter-spacing: 0.01em;
   }
 
   p {
-    margin: 2px 0 0;
-    color: #b7b1a4;
-    font-size: 0.75rem;
+    margin: 3px 0 0;
+    color: variables.$text-secondary;
+    font-size: 0.74rem;
+    line-height: 1.4;
   }
 }
 
 .panel-error {
   margin: 0;
-  color: #f3c7b8;
+  color: variables.$coral;
+  font-size: 0.8rem;
 }
 
 .move-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   margin-bottom: 8px;
   padding: 10px 12px;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 14px;
-  background: rgb(255 255 255 / 3%);
-  color: #f3f0e8;
+  border: 1px solid variables.$border-subtle;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.032);
+  color: variables.$text-primary;
   cursor: pointer;
+  transition: all 140ms ease;
 
   &:hover {
-    border-color: rgb(230 195 106 / 70%);
-    background: rgb(230 195 106 / 10%);
+    border-color: rgba(224, 179, 84, 0.65);
+    background: rgba(224, 179, 84, 0.09);
   }
 }
 
 .move-card.is-played {
-  box-shadow: inset 3px 0 0 #e6c36a;
+  box-shadow: inset 3px 0 0 variables.$gold;
+  background: rgba(224, 179, 84, 0.06);
+}
+
+.move-card.is-top {
+  border-color: rgba(53, 201, 132, 0.35);
 }
 
 .move-card-top {
@@ -48,38 +58,39 @@
   gap: 8px;
 }
 
-.position-rank,
-.move-loss,
-.analysis-loss {
-  color: #b7b1a4;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.position-rank {
+  color: variables.$text-secondary;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .move-loss,
 .analysis-loss {
-  color: #e6b15a;
-  letter-spacing: 0;
-  text-transform: none;
+  color: variables.$amber;
+  font-size: 0.72rem;
 }
 
 .position-probability,
 .move-action {
-  color: #f3f0e8;
+  color: variables.$text-primary;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  font-size: 0.84rem;
 }
 
 .move-summary {
-  line-height: 1.35;
+  color: variables.$text-secondary;
+  font-size: 0.76rem;
+  line-height: 1.38;
 }
 
 .chance {
   display: block;
-  height: 4px;
+  height: 5px;
   border-radius: 99px;
   background:
-    linear-gradient(#e6c36a, #e6c36a) 0 0 / var(--chance) 100% no-repeat,
-    rgb(255 255 255 / 8%);
+    linear-gradient(90deg, variables.$gold, variables.$gold-bright) 0 0 /
+      var(--chance) 100% no-repeat,
+    rgba(255, 255, 255, 0.08);
 }

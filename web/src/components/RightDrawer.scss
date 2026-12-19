@@ -1,15 +1,13 @@
 @use "../variables.scss";
 
-$dark-divider: rgb(0 0 0 / 80%);
-
 .right-drawer {
   .drawer-content {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 16px;
+    gap: 10px;
     min-height: 0;
-    padding: 16px 14px 18px;
+    padding: 12px 12px 14px;
     overflow: hidden;
   }
 
@@ -17,24 +15,59 @@ $dark-divider: rgb(0 0 0 / 80%);
     display: flex;
     flex-direction: column;
     width: variables.$right-drawer;
-    background: #101412;
-    color: #f3f0e8;
+    top: variables.$header-height;
+    height: calc(100% - #{variables.$header-height});
+    background: linear-gradient(180deg, #0e1823 0%, #0b131c 100%);
+    color: variables.$text-primary;
+    border-left: 1px solid variables.$border-subtle;
   }
 
-  .position-lines,
-  .review-panel {
+  .drawer-tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid variables.$border-subtle;
+    flex: none;
+
+    button {
+      border: none;
+      background: transparent;
+      color: variables.$text-secondary;
+      font: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 6px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 140ms ease;
+
+      &:hover {
+        color: variables.$text-primary;
+      }
+
+      &.is-active {
+        background: rgba(224, 179, 84, 0.18);
+        color: variables.$gold-bright;
+        box-shadow: inset 0 0 0 1px rgba(224, 179, 84, 0.35);
+      }
+    }
+  }
+
+  .drawer-tab-body {
     flex: 1 1 0;
     min-height: 0;
-    overflow: auto;
+    overflow-y: auto;
+    padding-right: 2px;
   }
+}
 
-  .replay-box {
-    flex: none;
-    padding-top: 8px;
-    border-top: 1px solid rgb(255 255 255 / 8%);
-  }
-
-  .MuiDivider-root {
-    background: $dark-divider;
+@media (max-width: variables.$lg-breakpoint) {
+  .right-drawer .MuiDrawer-paper {
+    top: 0;
+    height: 100%;
   }
 }

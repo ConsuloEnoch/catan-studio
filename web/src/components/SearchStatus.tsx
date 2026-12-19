@@ -1,5 +1,5 @@
+import { formatSearchStatus, useLocale } from "../i18n";
 import type { SearchSnapshot } from "../utils/api.types";
-import { formatSearchStatus } from "../utils/applySearch";
 
 import "./SearchStatus.scss";
 
@@ -12,13 +12,22 @@ export default function SearchStatus({
   onStop?: () => void;
   onResume?: () => void;
 }) {
+  const { locale, isZh } = useLocale();
   const label = snapshot.running
-    ? "Searching"
+    ? isZh
+      ? "前瞻搜索中"
+      : "Searching"
     : onResume
-      ? "Paused"
+      ? isZh
+        ? "已暂停"
+        : "Paused"
       : snapshot.source === "search"
-        ? "Search finished"
-        : "First look";
+        ? isZh
+          ? "搜索完成"
+          : "Search finished"
+        : isZh
+          ? "即时初评"
+          : "First look";
 
   return (
     <div className="search-status-row">
@@ -27,21 +36,21 @@ export default function SearchStatus({
         <p
           className={
             snapshot.source === "search"
-              ? "search-status is-search"
-              : "search-status is-immediate"
+              ? "search-status is-search tabular-nums"
+              : "search-status is-immediate tabular-nums"
           }
         >
-          {formatSearchStatus(snapshot)}
+          {formatSearchStatus(snapshot, locale)}
         </p>
       </div>
       {snapshot.running && onStop && (
         <button type="button" className="stop-search" onClick={onStop}>
-          Stop
+          {isZh ? "暂停" : "Stop"}
         </button>
       )}
       {!snapshot.running && onResume && (
         <button type="button" className="stop-search" onClick={onResume}>
-          Resume
+          {isZh ? "继续" : "Resume"}
         </button>
       )}
     </div>

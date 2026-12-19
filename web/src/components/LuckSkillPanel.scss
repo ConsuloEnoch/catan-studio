@@ -1,0 +1,243 @@
+@use "../variables.scss";
+
+.luck-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: variables.$text-primary;
+}
+
+.luck-card {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid variables.$border-subtle;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: variables.$gold-bright;
+  }
+}
+
+.score-highlight {
+  font-size: 1.05rem;
+  color: variables.$emerald;
+}
+
+.luck-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.luck-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+  }
+}
+
+.luck-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .you-chip {
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    background: rgba(62, 160, 255, 0.16);
+    color: #8cc8ff;
+  }
+}
+
+.luck-val {
+  font-weight: 700;
+  color: variables.$text-secondary;
+  &.is-up {
+    color: variables.$emerald;
+  }
+  &.is-down {
+    color: variables.$coral;
+  }
+}
+
+.diverging-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.diverging-mid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.diverging-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+
+  &.is-pos {
+    background: variables.$emerald;
+  }
+  &.is-neg {
+    background: variables.$coral;
+  }
+}
+
+.luck-swings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.swing-btn {
+  border: 1px solid variables.$border-subtle;
+  background: rgba(255, 255, 255, 0.03);
+  color: variables.$text-secondary;
+  font: inherit;
+  font-size: 0.66rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+
+  &.is-up:hover {
+    color: variables.$emerald;
+    border-color: rgba(53, 201, 132, 0.45);
+  }
+  &.is-down:hover {
+    color: variables.$coral;
+    border-color: rgba(239, 100, 97, 0.45);
+  }
+}
+
+.grade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.grade-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 2px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.22);
+  border-top: 2px solid transparent;
+
+  strong {
+    font-size: 0.94rem;
+    color: variables.$text-primary;
+  }
+
+  span {
+    font-size: 0.64rem;
+    color: variables.$text-secondary;
+  }
+
+  &.is-best {
+    border-top-color: variables.$emerald;
+  }
+  &.is-close {
+    border-top-color: variables.$text-muted;
+  }
+  &.is-mistake {
+    border-top-color: variables.$amber;
+  }
+  &.is-blunder {
+    border-top-color: variables.$coral;
+  }
+}
+
+.luck-meta {
+  margin: 0;
+  font-size: 0.69rem;
+  color: variables.$text-muted;
+  font-weight: 400;
+}
+
+.dice-hist {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.dice-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+
+  &__track {
+    position: relative;
+    width: 100%;
+    height: 66px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+  }
+
+  &__bar {
+    width: 100%;
+    background: rgba(62, 160, 255, 0.65);
+    border-radius: 3px 3px 0 0;
+
+    &.is-hot {
+      background: rgba(239, 100, 97, 0.8);
+    }
+  }
+
+  &__expected {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: variables.$gold-bright;
+    box-shadow: 0 0 4px rgba(240, 202, 114, 0.6);
+  }
+
+  &__num {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: variables.$text-secondary;
+    &.is-hot {
+      color: #ff8e8b;
+    }
+  }
+
+  &__cnt {
+    font-size: 0.6rem;
+    color: variables.$text-muted;
+  }
+}

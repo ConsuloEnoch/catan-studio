@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TypedDict, cast
 
 from catanatron.serialization import action_record_from_json
-from catanatron.web.models import StoredAction, StoredGame, db, get_game_state
+from catanatron.web.models import StoredAction, StoredGame, db
 from flask import abort
 from sqlalchemy import select
 
@@ -21,9 +21,12 @@ from catan_coach.domain.review import (
     ReviewedDecision,
     review_decisions,
 )
+from catan_coach.engine.analysis_cache import model_key, write_cache
+from catan_coach.engine.history import get_game_state
 from catan_coach.engine.position import EnginePosition, action_label
+from catan_coach.engine.trades import with_recorded_offer
 
-_CACHE_VERSION = 2
+_CACHE_VERSION = 3
 
 
 def match_played_label(recorded: str, legal: Sequence[str]) -> str:
@@ -38,7 +41,7 @@ def match_played_label(recorded: str, legal: Sequence[str]) -> str:
     same_type = [
         label for label in legal if label == action_type or label.startswith(f"{action_type} ")
     ]
-    if len(same_type) == 1:
+    if action_type in {"ROLL", "BUY_DEVELOPMENT_CARD"} and len(same_type) == 1:
         return same_type[0]
     raise ValueError(f"played Action {recorded} is not legal among {legal}")
 
@@ -71,7 +74,7 @@ def advance_blunder_report(
         abort(404, description="Resource not found")
 
     cache_path = cache_dir / f"{game_id}.json"
-    cache = _load_cache(cache_path, head_index=int(stored.head_index), model_name=model.name)
+    cache = _load_cache(cache_path, head_index=int(stored.head_index), model_name=model_key(model))
     if cache["complete"]:
         return _payload(cache, model_name=model.name, fallback=fallback)
 
@@ -95,7 +98,7 @@ def advance_blunder_report(
             break
         record = action_record_from_json(json.loads(entry.payload))
         if game.winning_color() is None and game.state.current_color() in human_colors:
-            position = EnginePosition(game)
+            position = EnginePosition(with_recorded_offer(game, record.action))
             reviewed = review_decisions(
                 [
                     Decision(
@@ -123,7 +126,7 @@ def advance_blunder_report(
         (player.color.name for player in game.state.players if not player.is_bot),
         None,
     )
-    _save_cache(cache_path, cache)
+    write_cache(cache_path, cache)
     return _payload(cache, model_name=model.name, fallback=fallback)
 
 
@@ -172,7 +175,10 @@ def _payload(
 
 def _load_cache(path: Path, *, head_index: int, model_name: str) -> ReviewCache:
     if path.is_file():
-        cached = json.loads(path.read_text())
+        try:
+            cached = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            cached = None
         if (
             isinstance(cached, dict)
             and cached.get("version") == _CACHE_VERSION
@@ -201,10 +207,3 @@ def _load_cache(path: Path, *, head_index: int, model_name: str) -> ReviewCache:
         "complete": head_index == 0,
         "decisions": [],
     }
-
-
-def _save_cache(path: Path, cache: ReviewCache) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(cache))
-    temporary.replace(path)

@@ -1,31 +1,51 @@
 from __future__ import annotations
 
 import json
+import random
+import shutil
 import subprocess
 import threading
+import uuid
 import webbrowser
 from pathlib import Path
 from typing import cast
 
 from catanatron.game import Game
+from catanatron.models.enums import Action
 from catanatron.registry import REGISTRY, SpecError, parse_spec
-from catanatron.serialization import action_record_from_json
+from catanatron.serialization import (
+    action_from_json,
+    action_record_from_json,
+    action_record_to_json,
+    state_to_json,
+    web_view,
+)
+from catanatron.state_functions import (
+    get_actual_victory_points,
+    get_player_freqdeck,
+    get_visible_victory_points,
+)
 from catanatron.web import api as catanatron_api
 from catanatron.web import create_app as create_catanatron_app
-from catanatron.web.models import StoredAction, StoredGame, db, get_game_state
-from flask import Flask, abort, jsonify, request, send_from_directory
+from catanatron.web.models import StoredAction, StoredGame, db
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from flask.typing import ResponseReturnValue
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
-from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.domain.search import Budget
-from catan_coach.engine.features import feature_names, public_vp_indices
+from catan_coach.engine.analysis_cache import LiveProbabilities, model_key
+from catan_coach.engine.bot_registry import model_for_game, register_coach_bots
+from catan_coach.engine.history import get_game_state
 from catan_coach.engine.lines import position_lines
 from catan_coach.engine.position import EnginePosition, action_label
 from catan_coach.engine.review import advance_blunder_report
 from catan_coach.engine.search_session import SearchHub
-from catan_coach.engine.trades import install_trade_replies
-from catan_coach.models.baselines import VictoryPointShareModel
+from catan_coach.engine.timeline import (
+    build_game_timeline,
+    previous_probabilities,
+    seat_win_probabilities,
+)
+from catan_coach.engine.trades import install_trade_replies, with_recorded_offer
 
 _PROJECT_ROOT = Path(__file__).parents[3]
 _DEFAULT_WEB_ROOT = _PROJECT_ROOT / "web" / "dist"
@@ -42,10 +62,10 @@ def create_local_app(
     testing: bool = False,
 ) -> Flask:
     install_trade_replies()
+    register_coach_bots(model_path)
     database_path.parent.mkdir(parents=True, exist_ok=True)
     review_cache = database_path.parent / "reviews"
-    # Upstream routes call this module function directly and offer no app-level hook.
-    catanatron_api._perspective = _local_perspective
+    timeline_cache = database_path.parent / "timelines"
     app = cast(
         Flask,
         create_catanatron_app(
@@ -56,11 +76,16 @@ def create_local_app(
         ),
     )
     app.before_request(_validate_local_game_setup)
+    # The upstream handler lets an empty request auto-play a human seat.
+    app.view_functions["api.post_action_endpoint"] = _post_action
+    app.view_functions["api.get_game_endpoint"] = _read_state
+    live = LiveProbabilities()
     search_hub = SearchHub()
     app.extensions["search_hub"] = search_hub
 
     @app.get("/api/games")
     def list_games() -> ResponseReturnValue:
+        include_details = request.args.get("details") == "1"
         summaries: list[dict[str, object]] = []
         stored_games = db.session.scalars(select(StoredGame).order_by(StoredGame.uuid)).all()
         for stored_game in stored_games:
@@ -69,16 +94,150 @@ def create_local_app(
                 continue
             winner = game.winning_color()
             player_specs = json.loads(stored_game.player_specs)
-            summaries.append(
-                {
-                    "game_id": stored_game.uuid,
-                    "players": [spec["key"] for spec in player_specs],
-                    "state_index": stored_game.head_index,
-                    "status": "finished" if winner is not None else "in_progress",
-                    "winning_color": winner.value if winner is not None else None,
+            summary: dict[str, object] = {
+                "game_id": stored_game.uuid,
+                "players": [spec["key"] for spec in player_specs],
+                "state_index": stored_game.head_index,
+                "status": "finished" if winner is not None else "in_progress",
+                "winning_color": winner.value if winner is not None else None,
+            }
+            if include_details:
+                human_colors = [
+                    player.color.value for player in game.state.players if not player.is_bot
+                ]
+                summary["human_color"] = human_colors[0] if len(human_colors) == 1 else None
+                summary["turn_count"] = int(game.state.num_turns)
+                summary["vps"] = {
+                    color.value: int(
+                        get_actual_victory_points(game.state, color)
+                        if winner is not None or color.value in human_colors
+                        else get_visible_victory_points(game.state, color)
+                    )
+                    for color in game.state.colors
                 }
-            )
+                summary["colors"] = [color.value for color in game.state.colors]
+                summary["vps_to_win"] = int(game.vps_to_win)
+            summaries.append(summary)
         return jsonify(summaries)
+
+    @app.delete("/api/games/<string:game_id>")
+    def delete_game(game_id: str) -> ResponseReturnValue:
+        stored = db.session.get(StoredGame, game_id)
+        if stored is None:
+            abort(404, description="Resource not found")
+        db.session.execute(delete(StoredAction).where(StoredAction.uuid == game_id))
+        db.session.delete(stored)
+        db.session.commit()
+        (review_cache / f"{game_id}.json").unlink(missing_ok=True)
+        (timeline_cache / f"{game_id}.json").unlink(missing_ok=True)
+        search_hub.stop(game_id, None, cancel=True)
+        return jsonify({"deleted": True, "game_id": game_id})
+
+    @app.post("/api/games/<string:game_id>/branch")
+    def branch_game(game_id: str) -> ResponseReturnValue:
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            body = {}
+        raw_index = body.get("state_index")
+        if isinstance(raw_index, bool) or not isinstance(raw_index, int) or raw_index < 0:
+            abort(400, description="state_index must be a whole number")
+
+        stored = db.session.get(StoredGame, game_id)
+        if stored is None:
+            abort(404, description="Resource not found")
+        if not (int(stored.base_index) <= raw_index <= int(stored.head_index)):
+            abort(400, description="state_index is out of range for this game")
+
+        branched = get_game_state(game_id, raw_index)
+        if branched is None:
+            abort(404, description="Resource not found")
+
+        new_id = str(uuid.uuid4())
+        branched.id = new_id
+        base = json.loads(stored.base_state)
+        base["game"]["id"] = new_id
+        # Give the forked game an independent RNG stream so What-if continuations diverge.
+        fresh_rng = random.Random()
+        branched.seed = fresh_rng.randrange(1 << 30)
+        branched.random = fresh_rng
+        branched.state.random = fresh_rng
+
+        actions = db.session.scalars(
+            select(StoredAction)
+            .where(
+                StoredAction.uuid == game_id,
+                StoredAction.index >= int(stored.base_index),
+                StoredAction.index < raw_index,
+            )
+            .order_by(StoredAction.index)
+        ).all()
+
+        new_stored = StoredGame(
+            uuid=new_id,
+            schema_version=stored.schema_version,
+            player_specs=stored.player_specs,
+            base_index=int(stored.base_index),
+            base_state=json.dumps(base),
+            head_index=raw_index,
+            head_state=json.dumps(state_to_json(branched)),
+        )
+        db.session.add(new_stored)
+        for entry in actions:
+            db.session.add(
+                StoredAction(
+                    uuid=new_id,
+                    index=int(entry.index),
+                    payload=entry.payload,
+                )
+            )
+        db.session.commit()
+        return jsonify({"game_id": new_id, "state_index": raw_index})
+
+    @app.get("/api/games/<string:game_id>/win-probabilities")
+    def game_win_probabilities(game_id: str) -> ResponseReturnValue:
+        raw_index = request.args.get("state_index")
+        target_index: int | None = None
+        if raw_index is not None:
+            if not raw_index.isdigit():
+                abort(400, description="state_index must be a whole number")
+            target_index = int(raw_index)
+
+        stored = db.session.get(StoredGame, game_id)
+        if stored is None:
+            abort(404, description="Resource not found")
+        resolved_index = int(stored.head_index) if target_index is None else target_index
+        game = get_game_state(game_id, resolved_index)
+        if game is None:
+            abort(404, description="Resource not found")
+
+        model, fallback = model_for_game(game, model_path)
+        version = model_key(model)
+        previous = live.get(game_id, version, resolved_index - 1)
+        if previous is None and resolved_index > int(stored.base_index):
+            previous = previous_probabilities(get_game_state(game_id, resolved_index - 1), model)
+            live.put(game_id, version, resolved_index - 1, previous)
+        data = seat_win_probabilities(
+            game, model, fallback=fallback, state_index=resolved_index, previous_map=previous
+        )
+        live.put(
+            game_id, version, resolved_index, cast(dict[str, float], data["win_probabilities"])
+        )
+        return jsonify(data)
+
+    @app.get("/api/games/<string:game_id>/timeline")
+    def game_timeline(game_id: str) -> ResponseReturnValue:
+        game = get_game_state(game_id)
+        if game is None:
+            abort(404, description="Resource not found")
+        model, fallback = model_for_game(game, model_path)
+        return jsonify(
+            build_game_timeline(
+                game_id,
+                model=model,
+                fallback=fallback,
+                cache_dir=timeline_cache,
+            )
+        )
 
     @app.get("/api/games/<string:game_id>/human-seat")
     def human_seat(game_id: str) -> ResponseReturnValue:
@@ -93,11 +252,14 @@ def create_local_app(
         game = get_game_state(game_id)
         if game is None:
             abort(404, description="Resource not found")
+        expected = request.args.get("state_index")
+        if expected is not None and expected != str(len(game.state.action_records)):
+            abort(409, description="This position has changed")
         if game.winning_color() is not None:
             abort(409, description="Finished games have no live Analysis")
 
         position = EnginePosition(game)
-        model, fallback = _load_analysis_model(position.num_players, model_path)
+        model, fallback = model_for_game(game, model_path)
         result = position.analyze(model)
         return jsonify(
             {
@@ -129,11 +291,12 @@ def create_local_app(
         game = get_game_state(game_id, state_index)
         if game is None:
             abort(404, description="Resource not found")
-        model, fallback = _load_analysis_model(len(game.state.colors), model_path)
+        model, fallback = model_for_game(game, model_path)
+        recorded = _recorded_action(game_id, state_index)
         lines = position_lines(
-            game,
+            with_recorded_offer(game, recorded),
             model,
-            played=_recorded_action_label(game_id, state_index),
+            played=action_label(recorded) if recorded is not None else None,
         )
         return jsonify(
             {
@@ -155,7 +318,7 @@ def create_local_app(
         batch = request.args.get("batch", "25")
         if not batch.isdigit() or int(batch) < 1:
             abort(400, description="batch must be a positive integer")
-        model, fallback = _load_analysis_model(len(game.state.colors), model_path)
+        model, fallback = model_for_game(game, model_path)
         return jsonify(
             advance_blunder_report(
                 game_id,
@@ -176,10 +339,10 @@ def create_local_app(
         game = get_game_state(game_id, state_index)
         if game is None:
             abort(404, description="Resource not found")
-        model, fallback = _load_analysis_model(len(game.state.colors), model_path)
+        model, fallback = model_for_game(game, model_path)
         return jsonify(
             search_hub.start(
-                game,
+                with_recorded_offer(game, _recorded_action(game_id, state_index)),
                 model,
                 game_id=game_id,
                 state_index=state_index,
@@ -227,6 +390,78 @@ def create_local_app(
     return app
 
 
+def _read_state(game_id: str, state_index: str) -> ResponseReturnValue:
+    index = catanatron_api._parse_state_index(state_index)
+    return _state_response(get_game_state(game_id, index))
+
+
+def _state_response(game: Game) -> Response:
+    perspective = _local_perspective(game)
+    view = web_view(game, perspective)
+    if perspective is not None:
+        # Exact deck composition also gives away the card another seat just bought.
+        view["development_listdeck"] = {"UNKNOWN": len(game.state.development_listdeck)}
+        for record in view["action_records"]:
+            if record[0][0] != perspective and record[0][1] == "DISCARD_RESOURCE":
+                record[0][2] = record[1] = None
+    return Response(json.dumps(view), mimetype="application/json")
+
+
+def _post_action(game_id: str) -> ResponseReturnValue:
+    game = get_game_state(game_id)
+    expected = request.args.get("state_index", "")
+    if not expected.isascii() or not expected.isdigit() or len(expected) > 10:
+        abort(400, description="state_index is required")
+    index = int(expected)
+    if index != len(game.state.action_records) or game.winning_color() is not None:
+        abort(409, description="This position is no longer playable")
+
+    if game.state.current_player().is_bot:
+        if request.data and (not request.is_json or request.get_json() is not None):
+            abort(409, description="Expected a bot turn")
+        game.play_tick()
+    else:
+        payload = request.get_json(silent=True)
+        if payload is None or payload == {}:
+            abort(409, description="A human action is required")
+        if not isinstance(payload, list) or len(payload) != 3:
+            abort(400, description="Expected a player action")
+        if payload[0] != game.state.current_color().value:
+            abort(409, description="The active seat has changed")
+        if payload[1] == "OFFER_TRADE":
+            quantities = payload[2]
+            hand = get_player_freqdeck(game.state, game.state.current_color())
+            if (
+                not isinstance(quantities, list)
+                or len(quantities) != 10
+                or any(type(n) is not int or not 0 <= n <= 19 for n in quantities)
+                or any(n > hand[i] for i, n in enumerate(quantities[:5]))
+                or game.state.is_road_building
+            ):
+                abort(400, description="Invalid trade quantities")
+        try:
+            game.execute(action_from_json(payload))
+        except (ValueError, KeyError, IndexError, TypeError):
+            abort(400, description="Illegal action")
+
+    # Commit the new snapshot and its log entry together. Another client may
+    # have advanced or deleted the game while a bot was thinking.
+    result = db.session.execute(
+        update(StoredGame)
+        .where(StoredGame.uuid == game_id, StoredGame.head_index == index)
+        .values(head_index=index + 1, head_state=json.dumps(state_to_json(game)))
+    )
+    if result.rowcount != 1:
+        db.session.rollback()
+        abort(409, description="This position has changed")
+    record = game.state.action_records[-1]
+    db.session.add(
+        StoredAction(uuid=game_id, index=index, payload=json.dumps(action_record_to_json(record)))
+    )
+    db.session.commit()
+    return _state_response(game)
+
+
 def _search_budget(body: dict[str, object]) -> Budget:
     mode = body.get("mode", "immediate")
     if mode == "timed":
@@ -261,7 +496,7 @@ def _search_state_index(game_id: str, raw: object) -> int:
     return raw
 
 
-def _recorded_action_label(game_id: str, state_index: int) -> str | None:
+def _recorded_action(game_id: str, state_index: int) -> Action | None:
     entry = db.session.scalar(
         select(StoredAction).where(
             StoredAction.uuid == game_id,
@@ -271,7 +506,7 @@ def _recorded_action_label(game_id: str, state_index: int) -> str | None:
     if entry is None:
         return None
     record = action_record_from_json(json.loads(entry.payload))
-    return action_label(record.action)
+    return record.action
 
 
 def _position_notice(*, fallback: bool, ordering: str) -> str | None:
@@ -283,23 +518,6 @@ def _position_notice(*, fallback: bool, ordering: str) -> str | None:
     if not parts:
         return None
     return " ".join(parts)
-
-
-def _load_analysis_model(
-    num_players: int,
-    model_path: Path,
-) -> tuple[WinProbabilityModel, bool]:
-    if model_path.is_file():
-        from catan_coach.models.gbdt import GbdtModel
-
-        return (
-            GbdtModel.load(
-                model_path,
-                feature_names=feature_names(num_players),
-            ),
-            False,
-        )
-    return VictoryPointShareModel(public_vp_indices(num_players)), True
 
 
 def _local_perspective(game: Game) -> str | None:
@@ -347,10 +565,11 @@ def run_local_server(
 
 def _build_browser_assets() -> None:
     web_root = _PROJECT_ROOT / "web"
+    npm_cmd = shutil.which("npm") or "npm"
     try:
         if not (web_root / "node_modules").is_dir():
-            subprocess.run(["npm", "ci"], cwd=web_root, check=True)
-        subprocess.run(["npm", "run", "build"], cwd=web_root, check=True)
+            subprocess.run([npm_cmd, "ci"], cwd=web_root, check=True)
+        subprocess.run([npm_cmd, "run", "build"], cwd=web_root, check=True)
     except (FileNotFoundError, subprocess.CalledProcessError) as error:
         raise RuntimeError(
             "Could not build the browser app. Install Node.js 24 and npm 11, then retry."

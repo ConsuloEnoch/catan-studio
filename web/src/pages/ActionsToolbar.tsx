@@ -19,32 +19,41 @@ import Popper from "@mui/material/Popper";
 import MenuList from "@mui/material/MenuList";
 import SimCardIcon from "@mui/icons-material/SimCard";
 import { useParams } from "react-router-dom";
+import { useSnackbar } from "notistack";
 
 import Hidden from "../components/Hidden";
 import Prompt from "../components/Prompt";
 import ResourceCards from "../components/ResourceCards";
 import ResourceSelector from "../components/ResourceSelector";
 import DiscardPlannerDialog from "../components/DiscardPlannerDialog";
-import { store } from "../store";
-import ACTIONS from "../actions";
-import type { GameAction, ResourceCard } from "../utils/api.types";
-import { getHumanColor, playerKey } from "../utils/stateUtils";
-import { postAction } from "../utils/apiClient";
-import { humanizeTradeAction } from "../utils/promptUtils";
-import { useDiscardBatchSubmission } from "../hooks/useDiscardBatchSubmission";
-import { RESOURCE_ORDER } from "../utils/resources";
 import TradeDecision from "../components/TradeDecision";
 import TradeOfferDialog from "../components/TradeOfferDialog";
-import { emptyCounts, offerTradeAction, type ResourceCounts } from "../utils/trade";
+import { dispatchSnackbar } from "../components/Snackbar";
+import { resourceName, useLocale } from "../i18n";
+import { store } from "../store";
+import ACTIONS from "../actions";
+import type {
+  GameAction,
+  LiveAnalysis,
+  MaritimeTradeAction,
+  ResourceCard,
+} from "../utils/api.types";
+import { getHumanColor, playerKey } from "../utils/stateUtils";
+import { postAction } from "../utils/apiClient";
+import { useDiscardBatchSubmission } from "../hooks/useDiscardBatchSubmission";
+import { RESOURCE_ORDER } from "../utils/resources";
+import {
+  emptyCounts,
+  offerTradeAction,
+  type ResourceCounts,
+} from "../utils/trade";
 
 import "./ActionsToolbar.scss";
-import { useSnackbar } from "notistack";
-import { dispatchSnackbar } from "../components/Snackbar";
 
-function PlayButtons() {
+function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
   const { gameId } = useParams();
+  const { locale, isZh } = useLocale();
   if (!gameId) {
-    console.error("Game ID is not found in URL parameters.");
     return null;
   }
   const { state, dispatch } = useContext(store);
@@ -54,13 +63,14 @@ function PlayButtons() {
   const [offerOpen, setOfferOpen] = useState(false);
   const { isSubmitting, submitDiscardBatch } = useDiscardBatchSubmission();
 
+  const stateIndex = state.gameState!.state_index;
   const carryOutAction = useCallback(
     memoize((action?: GameAction) => async () => {
-      const gameState = await postAction(gameId, action);
+      const gameState = await postAction(gameId, stateIndex, action);
       dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState);
+      dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState, locale);
     }),
-    [enqueueSnackbar, closeSnackbar],
+    [enqueueSnackbar, closeSnackbar, gameId, stateIndex, dispatch, locale],
   );
 
   const {
@@ -121,29 +131,30 @@ function PlayButtons() {
           "PLAY_MONOPOLY",
           selectedResources as ResourceCard,
         ];
-        nextGameState = await postAction(gameId, action);
+        nextGameState = await postAction(gameId, stateIndex, action);
       } else if (isPlayingYearOfPlenty) {
         action = [
           humanColor,
           "PLAY_YEAR_OF_PLENTY",
           selectedResources as [ResourceCard] | [ResourceCard, ResourceCard],
         ];
-        nextGameState = await postAction(gameId, action);
+        nextGameState = await postAction(gameId, stateIndex, action);
       } else {
-        console.error("Invalid resource selector mode");
         return;
       }
       dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState);
+      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState, locale);
     },
     [
       gameId,
+      stateIndex,
       humanColor,
       dispatch,
       enqueueSnackbar,
       closeSnackbar,
       isPlayingMonopoly,
       isPlayingYearOfPlenty,
+      locale,
     ],
   );
   const handleOpenResourceSelector = useCallback(() => {
@@ -158,20 +169,23 @@ function PlayButtons() {
       const nextGameState = await submitDiscardBatch({
         discardActionType,
         gameId,
+        stateIndex,
         humanColor,
         resources,
       });
       dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState);
+      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState, locale);
     },
     [
       discardActionType,
       gameId,
+      stateIndex,
       humanColor,
       submitDiscardBatch,
       dispatch,
       enqueueSnackbar,
       closeSnackbar,
+      locale,
     ],
   );
   const setIsPlayingYearOfPlenty = useCallback(() => {
@@ -179,35 +193,36 @@ function PlayButtons() {
   }, [dispatch]);
   const playRoadBuilding = useCallback(async () => {
     const action: GameAction = [humanColor, "PLAY_ROAD_BUILDING", null];
-    const gameState = await postAction(gameId, action);
+    const next = await postAction(gameId, stateIndex, action);
     dispatch({ type: ACTIONS.PLAY_ROAD_BUILDING });
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState);
-  }, [gameId, dispatch, enqueueSnackbar, closeSnackbar, humanColor]);
+    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
+    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
+  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
   const playKnightCard = useCallback(async () => {
     const action: GameAction = [humanColor, "PLAY_KNIGHT_CARD", null];
-    const gameState = await postAction(gameId, action);
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState);
-  }, [gameId, dispatch, enqueueSnackbar, closeSnackbar, humanColor]);
+    const next = await postAction(gameId, stateIndex, action);
+    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
+    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
+  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
+
   const useItems = [
     {
-      label: "Monopoly",
+      label: isZh ? "垄断卡" : "Monopoly",
       disabled: !playableDevCardTypes.has("PLAY_MONOPOLY"),
       onClick: setIsPlayingMonopoly,
     },
     {
-      label: "Year of Plenty",
+      label: isZh ? "丰收年" : "Year of Plenty",
       disabled: !playableDevCardTypes.has("PLAY_YEAR_OF_PLENTY"),
       onClick: setIsPlayingYearOfPlenty,
     },
     {
-      label: "Road Building",
+      label: isZh ? "修路卡" : "Road Building",
       disabled: !playableDevCardTypes.has("PLAY_ROAD_BUILDING"),
       onClick: playRoadBuilding,
     },
     {
-      label: "Knight",
+      label: isZh ? "骑士卡" : "Knight",
       disabled: !playableDevCardTypes.has("PLAY_KNIGHT_CARD"),
       onClick: playKnightCard,
     },
@@ -225,10 +240,10 @@ function PlayButtons() {
   );
   const buyDevCard = useCallback(async () => {
     const action: GameAction = [humanColor, "BUY_DEVELOPMENT_CARD", null];
-    const gameState = await postAction(gameId, action);
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState);
-  }, [gameId, dispatch, enqueueSnackbar, closeSnackbar, humanColor]);
+    const next = await postAction(gameId, stateIndex, action);
+    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
+    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
+  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
   const setIsBuildingSettlement = useCallback(() => {
     dispatch({ type: ACTIONS.SET_IS_BUILDING_SETTLEMENT });
   }, [dispatch]);
@@ -238,31 +253,32 @@ function PlayButtons() {
   const toggleBuildingRoad = useCallback(() => {
     dispatch({ type: ACTIONS.TOGGLE_BUILDING_ROAD });
   }, [dispatch]);
+
   const buildItems = [
     {
-      label: "Development Card",
+      label: isZh ? "购买发展卡" : "Development Card",
       disabled: !buildActionTypes.has("BUY_DEVELOPMENT_CARD"),
       onClick: buyDevCard,
     },
     {
-      label: "City",
+      label: isZh ? "升级城市" : "City",
       disabled: !buildActionTypes.has("BUILD_CITY"),
       onClick: setIsBuildingCity,
     },
     {
-      label: "Settlement",
+      label: isZh ? "建造村庄" : "Settlement",
       disabled: !buildActionTypes.has("BUILD_SETTLEMENT"),
       onClick: setIsBuildingSettlement,
     },
     {
-      label: "Road",
+      label: isZh ? "修建道路" : "Road",
       disabled: !buildActionTypes.has("BUILD_ROAD"),
       onClick: toggleBuildingRoad,
     },
   ];
 
   const tradeActions = gameState.current_playable_actions.filter(
-    (action) => action[1] === "MARITIME_TRADE",
+    (action): action is MaritimeTradeAction => action[1] === "MARITIME_TRADE",
   );
   const hand = RESOURCE_ORDER.reduce((counts, resource) => {
     const value = gameState.player_state[`${key}_${resource}_IN_HAND`];
@@ -277,11 +293,19 @@ function PlayButtons() {
   const decidingTrade =
     gameState.current_prompt === "DECIDE_TRADE" ||
     gameState.current_prompt === "DECIDE_ACCEPTEES";
+
   const tradeItems = React.useMemo(() => {
     const items = tradeActions.map((action) => {
-      const label = humanizeTradeAction(action);
+      const out = action[2]
+        .slice(0, 4)
+        .filter((r): r is ResourceCard => r !== null);
+      const recv = action[2][4];
+      const label =
+        out.length > 0 && recv
+          ? `${out.length} ${resourceName(out[0], locale)} → ${resourceName(recv, locale)}`
+          : "";
       return {
-        label: label,
+        label,
         disabled: false,
         onClick: carryOutAction(action),
       };
@@ -290,14 +314,15 @@ function PlayButtons() {
     return canOfferTrade
       ? [
           {
-            label: "Offer a player trade",
+            label: isZh ? "向玩家发起交易…" : "Offer a player trade…",
             disabled: false,
             onClick: () => setOfferOpen(true),
           },
           ...maritime,
         ]
       : maritime;
-  }, [tradeActions, carryOutAction, canOfferTrade]);
+  }, [tradeActions, carryOutAction, canOfferTrade, locale, isZh]);
+
   const submitOffer = (giving: ResourceCounts, receiving: ResourceCounts) => {
     setOfferOpen(false);
     void carryOutAction(offerTradeAction(humanColor, giving, receiving))();
@@ -308,11 +333,33 @@ function PlayButtons() {
   }, [dispatch]);
   const rollAction = carryOutAction([humanColor, "ROLL", null]);
   const endTurnAction = carryOutAction([humanColor, "END_TURN", null]);
+
+  const primaryLabel = isDiscard
+    ? isZh
+      ? "弃牌"
+      : "DISCARD"
+    : isMoveRobber
+      ? isZh
+        ? "移强盗"
+        : "ROB"
+      : isPlayingYearOfPlenty || isPlayingMonopoly
+        ? isZh
+          ? "选资源"
+          : "SELECT"
+        : isRoll
+          ? isZh
+            ? "掷骰"
+            : "ROLL"
+          : isZh
+            ? "结束回合"
+            : "END";
+
   return (
     <>
       {decidingTrade && (
         <TradeDecision
           gameState={gameState}
+          analysis={analysis}
           onAct={(action) => {
             void carryOutAction(action)();
           }}
@@ -324,7 +371,7 @@ function PlayButtons() {
         icon={<SimCardIcon />}
         items={useItems}
       >
-        Use
+        {isZh ? "发展卡" : "Use"}
       </OptionsButton>
       <OptionsButton
         disabled={buildActionTypes.size === 0 || isPlayingDevCard}
@@ -332,7 +379,7 @@ function PlayButtons() {
         icon={<BuildIcon />}
         items={buildItems}
       >
-        Buy
+        {isZh ? "建造" : "Buy"}
       </OptionsButton>
       <OptionsButton
         disabled={tradeItems.length === 0 || isPlayingDevCard || decidingTrade}
@@ -340,9 +387,10 @@ function PlayButtons() {
         icon={<AccountBalanceIcon />}
         items={tradeItems}
       >
-        Trade
+        {isZh ? "交易" : "Trade"}
       </OptionsButton>
       <Button
+        className="primary-turn-btn"
         disabled={
           gameState.is_initial_build_phase ||
           isRoadBuilding ||
@@ -364,15 +412,7 @@ function PlayButtons() {
                   : endTurnAction
         }
       >
-        {isDiscard
-          ? "DISCARD"
-          : isMoveRobber
-            ? "ROB"
-            : isPlayingYearOfPlenty || isPlayingMonopoly
-              ? "SELECT"
-              : isRoll
-                ? "ROLL"
-                : "END"}
+        {primaryLabel}
       </Button>
       <ResourceSelector
         open={resourceSelectorOpen}
@@ -406,14 +446,15 @@ function PlayButtons() {
 export default function ActionsToolbar({
   isBotThinking,
   replayMode,
+  analysis,
 }: {
   isBotThinking: boolean;
   replayMode: boolean;
+  analysis?: LiveAnalysis | null;
 }) {
   const { state, dispatch } = useContext(store);
   const { gameState } = state;
   if (gameState === null) {
-    console.error("No gameState found...");
     return null;
   }
   const openLeftDrawer = useCallback(() => {
@@ -426,7 +467,7 @@ export default function ActionsToolbar({
   const botsTurn = gameState.bot_colors.includes(gameState.current_color);
   const humanColor = getHumanColor(gameState);
   return (
-    <>
+    <div className="bottom-dock">
       <div className="state-summary">
         <Hidden breakpoint={{ size: "md", direction: "up" }}>
           <Button className="open-drawer-btn" onClick={openLeftDrawer}>
@@ -442,13 +483,13 @@ export default function ActionsToolbar({
       </div>
       <div className="actions-toolbar">
         {!(botsTurn || gameState.winning_color) && !replayMode && (
-          <PlayButtons />
+          <PlayButtons analysis={analysis} />
         )}
         {(botsTurn || gameState.winning_color) && (
           <Prompt gameState={gameState} isBotThinking={isBotThinking} />
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -487,7 +528,6 @@ function OptionsButton({
       ) {
         return;
       }
-
       onClick?.();
       setOpen(false);
     };
@@ -497,13 +537,11 @@ function OptionsButton({
       setOpen(false);
     }
   }
-  // return focus to the button when we transitioned from !open -> open
   const prevOpen = useRef(open);
   useEffect(() => {
     if (prevOpen.current === true && open === false) {
       anchorRef.current && anchorRef.current.focus();
     }
-
     prevOpen.current = open;
   }, [open]);
 
@@ -538,7 +576,13 @@ function OptionsButton({
                 placement === "bottom" ? "center top" : "center bottom",
             }}
           >
-            <Paper>
+            <Paper
+              sx={{
+                background: "#13202e",
+                border: "1px solid rgba(224, 179, 84, 0.28)",
+                boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
+              }}
+            >
               <ClickAwayListener onClickAway={handleClose()}>
                 <MenuList
                   autoFocusItem={open}

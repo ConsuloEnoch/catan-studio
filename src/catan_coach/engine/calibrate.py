@@ -14,7 +14,7 @@ from catan_coach.domain.probability_map import ProbabilityMap, calibration_half,
 from catan_coach.engine.features import public_vp_indices
 from catan_coach.engine.mixture import iter_validation_games, player_count
 from catan_coach.models.baselines import ConstantModel, VictoryPointShareModel
-from catan_coach.models.gbdt import GbdtModel, write_probability_map
+from catan_coach.models.gbdt import GbdtModel, model_files_overlap, write_probability_map
 from catan_coach.models.train import (
     BaselineComparison,
     clears_adoption,
@@ -61,10 +61,10 @@ def calibrate_model(
     Brier clears, so a candidate that fails the gate can still be played. It
     refuses when `model_path` is `out` or the installed model.
     """
-    if keep_map:
-        candidate = Path(model_path).resolve()
-        if candidate in (Path(out).resolve(), Path(installed_path).resolve()):
-            raise ValueError("keeping the map would rewrite the installed model's sidecar")
+    if keep_map and any(
+        model_files_overlap(Path(model_path), Path(p)) for p in (out, installed_path)
+    ):
+        raise ValueError("keeping the map would rewrite the installed model's sidecar")
     trees = GbdtModel.load(model_path, name="candidate").without_probability_map()
     installed = GbdtModel.load(installed_path, name="installed")
     prior_models = tuple(GbdtModel.load(path, name=Path(path).stem) for path in prior_paths)

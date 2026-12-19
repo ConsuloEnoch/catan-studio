@@ -1,28 +1,53 @@
+@use "../variables.scss";
+
 .replay-box {
+  width: 100%;
+}
+
+.replay-controls {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  color: #f3f0e8;
+}
 
-  h3 {
-    margin: 0;
-    font-size: 1rem;
+.replay-icon-btn {
+  color: variables.$text-primary !important;
+  border: 1px solid variables.$border-subtle !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+
+  &:hover:not(:disabled) {
+    border-color: variables.$border-gold !important;
+    color: variables.$gold-bright !important;
   }
 
-  .replay-progress {
-    margin: 0;
-    color: #b7b1a4;
-    font-variant-numeric: tabular-nums;
+  &.is-play {
+    background: variables.$gold !important;
+    border-color: variables.$gold !important;
+    color: variables.$gold-ink !important;
   }
+}
 
-  .button-container {
-    display: flex;
-    gap: 8px;
-  }
+.move-slider {
+  flex: 1;
+  margin: 0 6px;
+}
 
-  .MuiButton-root {
-    flex: 1;
-    border-radius: 999px;
-    text-transform: none;
+.replay-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: variables.$text-secondary;
+  flex-shrink: 0;
+
+  input {
+    width: 44px;
+    padding: 3px 6px;
+    border-radius: 7px;
+    border: 1px solid variables.$border-subtle;
+    background: rgba(255, 255, 255, 0.05);
+    color: variables.$text-primary;
+    text-align: center;
+    font: inherit;
   }
 }

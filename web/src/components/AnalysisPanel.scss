@@ -1,22 +1,83 @@
+@use "../variables.scss";
+
 .analysis-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 12px 4px;
-  color: #f3f0e8;
+  color: variables.$text-primary;
   font-size: 0.84rem;
 }
 
-.analysis-notice,
+.analysis-notice {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.74rem;
+  color: variables.$gold-bright;
+  background: rgba(224, 179, 84, 0.1);
+  border: 1px solid rgba(224, 179, 84, 0.25);
+  line-height: 1.4;
+}
+
 .analysis-meta,
 .analysis-forced,
 .search-status.is-immediate {
   margin: 0;
-  color: #b7b1a4;
+  color: variables.$text-secondary;
+  font-size: 0.75rem;
 }
 
 .analysis-actions {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.opening-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.opening-pill {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  color: variables.$text-primary;
+
+  &.is-port {
+    color: variables.$gold-bright;
+    background: rgba(224, 179, 84, 0.14);
+    border: 1px solid rgba(224, 179, 84, 0.28);
+  }
+}
+
+.res-dot-pill {
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fff;
+
+  &.res-wood {
+    background: variables.$wood;
+  }
+  &.res-brick {
+    background: variables.$brick;
+  }
+  &.res-sheep {
+    background: variables.$darker-sheep;
+    color: #0e1a0c;
+  }
+  &.res-wheat {
+    background: variables.$wheat;
+    color: #1c1605;
+  }
+  &.res-ore {
+    background: variables.$ore;
+  }
 }

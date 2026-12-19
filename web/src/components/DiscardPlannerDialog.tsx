@@ -7,8 +7,11 @@ import {
   DialogTitle,
   Typography,
 } from "@mui/material";
+
+import { RESOURCE_COLORS, resourceName, useLocale } from "../i18n";
 import type { ResourceCard } from "../utils/api.types";
 import { RESOURCE_ORDER } from "../utils/resources";
+
 import "./DiscardPlannerDialog.scss";
 
 type DiscardResourceCounts = Partial<Record<ResourceCard, number>>;
@@ -30,6 +33,7 @@ export default function DiscardPlannerDialog({
   discardResourceCounts,
   submitting = false,
 }: DiscardPlannerDialogProps) {
+  const { locale, isZh } = useLocale();
   const [discardSelections, setDiscardSelections] = React.useState<
     ResourceCard[]
   >([]);
@@ -51,17 +55,13 @@ export default function DiscardPlannerDialog({
     );
   };
   const addDiscardSelection = (resource: ResourceCard) => {
-    if (!canSelectResource(resource) || submitting) {
-      return;
-    }
+    if (!canSelectResource(resource) || submitting) return;
     setDiscardSelections((current) => [...current, resource]);
   };
   const removeDiscardSelection = (resource: ResourceCard) => {
     setDiscardSelections((current) => {
       const index = current.lastIndexOf(resource);
-      if (index === -1) {
-        return current;
-      }
+      if (index === -1) return current;
       return [...current.slice(0, index), ...current.slice(index + 1)];
     });
   };
@@ -79,11 +79,11 @@ export default function DiscardPlannerDialog({
       fullWidth
     >
       <DialogTitle>
-        Select Your Discards
-        <Typography variant="body2" className="discard-note">
-          {selectedCount === 0
-            ? `Choose ${remainingDiscardCount} card${remainingDiscardCount === 1 ? "" : "s"}.`
-            : `${selectedCount} of ${remainingDiscardCount} selected.`}
+        {isZh ? "掷出 7 点 · 请选择弃牌" : "Select Your Discards"}
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+          {isZh
+            ? `已选择 ${selectedCount} / ${remainingDiscardCount} 张`
+            : `${selectedCount} of ${remainingDiscardCount} selected`}
         </Typography>
       </DialogTitle>
       <DialogContent>
@@ -98,7 +98,7 @@ export default function DiscardPlannerDialog({
                   onClick={() => removeDiscardSelection(resource)}
                   disabled={submitting}
                 >
-                  {resource} x{count}
+                  {resourceName(resource, locale)} ×{count}
                 </Button>
               ))}
             </div>
@@ -114,15 +114,18 @@ export default function DiscardPlannerDialog({
               className="resource-button"
               onClick={() => addDiscardSelection(resource)}
               disabled={submitting || !canSelectResource(resource)}
+              style={{
+                borderLeft: `4px solid ${RESOURCE_COLORS[resource]}`,
+                background: "rgba(255, 255, 255, 0.06)",
+                color: "#f4f1ea",
+              }}
             >
               <Typography variant="body2">
-                <span className={`resource-name ${resource.toLowerCase()}`}>
-                  {resource}
-                </span>
+                <strong>{resourceName(resource, locale)}</strong>
                 <br />
-                <span className="resource-meta">
+                <span className="resource-meta tabular-nums">
                   {selectedResourceCount(resource)}/
-                  {discardResourceCounts[resource]} selected
+                  {discardResourceCounts[resource]}
                 </span>
               </Typography>
             </Button>
@@ -132,24 +135,20 @@ export default function DiscardPlannerDialog({
       <DialogActions>
         <Button
           onClick={() => setDiscardSelections([])}
-          className="clear-button"
           disabled={submitting || selectedCount === 0}
         >
-          Clear
+          {isZh ? "清空" : "Clear"}
         </Button>
-        <Button
-          onClick={onClose}
-          className="cancel-button"
-          disabled={submitting}
-        >
-          Cancel
+        <Button onClick={onClose} disabled={submitting}>
+          {isZh ? "取消" : "Cancel"}
         </Button>
         <Button
           variant="contained"
+          color="primary"
           onClick={() => onConfirm(discardSelections)}
           disabled={submitting || selectedCount !== remainingDiscardCount}
         >
-          Confirm
+          {isZh ? "确认弃牌" : "Confirm"}
         </Button>
       </DialogActions>
     </Dialog>

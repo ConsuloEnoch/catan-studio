@@ -35,7 +35,7 @@ test("uses the local game API contract", async () => {
 
   await expect(getGames()).resolves.toEqual([{ game_id: "game-123" }]);
   await expect(getState("game-123")).resolves.toBe(state);
-  await expect(postAction("game-123", ["BLUE", "ROLL", null])).resolves.toBe(
+  await expect(postAction("game-123", 11, ["BLUE", "ROLL", null])).resolves.toBe(
     state,
   );
 
@@ -48,7 +48,7 @@ test("uses the local game API contract", async () => {
     "BLUE",
     "ROLL",
     null,
-  ]);
+  ], { params: { state_index: 11 } });
 });
 
 test("loads live Analysis without posting an Action", async () => {
@@ -69,8 +69,8 @@ test("loads live Analysis without posting an Action", async () => {
   };
   http.get.mockResolvedValueOnce({ data: analysis });
 
-  await expect(getAnalysis("game-123")).resolves.toEqual(analysis);
-  expect(http.get).toHaveBeenCalledWith("/api/games/game-123/analysis");
+  await expect(getAnalysis("game-123", 12)).resolves.toEqual(analysis);
+  expect(http.get).toHaveBeenCalledWith("/api/games/game-123/analysis", { params: { state_index: 12 } });
   expect(http.post).not.toHaveBeenCalled();
 });
 

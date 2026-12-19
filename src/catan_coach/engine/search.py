@@ -6,7 +6,7 @@ import random
 from collections.abc import Callable, Iterator
 
 from catanatron.game import Game
-from catanatron.models.enums import ActionRecord, ActionType
+from catanatron.models.enums import ActionType
 from catanatron.models.player import Color
 
 from catan_coach.domain.prediction import WinProbabilityModel
@@ -16,12 +16,12 @@ from catan_coach.domain.search import (
     Snapshot,
     progressive_search,
 )
+from catan_coach.engine.analysis_cache import model_key
+from catan_coach.engine.chance import execute_outcome, outcomes, sample_hidden_cards
 from catan_coach.engine.features import feature_vector
 from catan_coach.engine.position import _copy_without_sharing_rng, action_label
 from catan_coach.engine.scoring import rank_resolved
 from catan_coach.engine.trades import listed_actions
-
-_DICE_WAYS = {2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1}
 
 
 class _EngineState:
@@ -40,9 +40,9 @@ class _EngineState:
 
     def outcomes(self, action: str) -> tuple[tuple[str, float], ...] | None:
         engine_action = self._actions.get(action)
-        if engine_action is None or engine_action.action_type != ActionType.ROLL:
+        if engine_action is None:
             return None
-        return tuple((str(total), ways / 36) for total, ways in _DICE_WAYS.items())
+        return outcomes(self._game, engine_action, simulated=True)
 
     def step(self, action: str, rng: random.Random, outcome: str | None = None) -> _EngineState:
         clone = _copy_without_sharing_rng(self._game)
@@ -50,12 +50,10 @@ class _EngineState:
         clone.random = rolled
         clone.state.random = rolled
         engine_action = self._actions[action]
-        record = None
         if outcome is not None:
-            total = int(outcome)
-            low = min(6, max(1, total - 6))
-            record = ActionRecord(engine_action, (low, total - low))
-        clone.execute(engine_action, action_record=record)
+            execute_outcome(clone, engine_action, outcome, simulated=True)
+        else:
+            clone.execute(engine_action)
         return _EngineState(clone, self._model)
 
     def winner(self) -> str | None:
@@ -88,7 +86,13 @@ def refine_position(
     A timed or immediate run stores its last snapshot. A stopped run does not,
     because that snapshot belongs to a Position that was cancelled.
     """
-    key = None if cache is None else cache.key(position_id, model.name, budget)
+    # The same ply can later be reviewed with a custom offer that was not
+    # present in its live policy shortlist.
+    if cache is not None:
+        for action in game.playable_actions:
+            if action.action_type == ActionType.OFFER_TRADE:
+                position_id += f":{action_label(action)}"
+    key = None if cache is None else cache.key(position_id, model_key(model), budget)
     if key is not None and cache is not None:
         cached = cache.get(key)
         if cached is not None:
@@ -97,6 +101,8 @@ def refine_position(
 
     clone = _copy_without_sharing_rng(game)
     analysis = rank_resolved(clone, model)
+    if budget.mode != "immediate":
+        sample_hidden_cards(clone, rng)
     prior = tuple((row.action.label, row.win_probability) for row in analysis.ranked)
     last: Snapshot | None = None
     for snapshot in progressive_search(

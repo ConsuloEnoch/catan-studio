@@ -261,6 +261,32 @@ def test_the_train_command_writes_a_model_and_reports_baselines(
     assert "constant(1/4)" in report.out
 
 
+@pytest.mark.parametrize(
+    "output", ["model.txt", "sub/../model.txt", "model.dat", "model.calibration.json"]
+)
+def test_train_protects_both_installed_files(
+    tmp_path: Path, output: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    installed = tmp_path / "model.txt"
+    sidecar = tmp_path / "model.calibration.json"
+    installed.write_bytes(b"original trees")
+    sidecar.write_bytes(b"original map")
+    code = main(
+        [
+            "train",
+            "--corpus",
+            str(tmp_path),
+            "--installed",
+            str(installed),
+            "--out",
+            str(tmp_path / output),
+        ]
+    )
+    assert code == 1
+    assert "installed model" in capsys.readouterr().err
+    assert (installed.read_bytes(), sidecar.read_bytes()) == (b"original trees", b"original map")
+
+
 def test_adopt_refuses_to_overwrite_the_installed_model(
     capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

@@ -399,6 +399,15 @@ def _run_corpus(args: argparse.Namespace) -> int:
 
 
 def _run_train(args: argparse.Namespace) -> int:
+    from catan_coach.models.gbdt import model_files_overlap
+
+    bundled = Path(__file__).resolve().parents[2] / "model.txt"
+    protected = [bundled] if bundled.is_file() else []
+    if args.installed is not None:
+        protected.append(args.installed)
+    if any(model_files_overlap(args.out, path) for path in protected):
+        print("refusing to overwrite the installed model or its calibration", file=sys.stderr)
+        return 1
     installed: WinProbabilityModel | None = None
     if args.installed is not None:
         loaded = _installed_model(args.installed)
@@ -428,10 +437,10 @@ def _run_train(args: argparse.Namespace) -> int:
 
 
 def _run_adopt(args: argparse.Namespace) -> int:
-    from catan_coach.models.gbdt import GbdtModel
+    from catan_coach.models.gbdt import GbdtModel, model_files_overlap
     from catan_coach.models.train import install_candidate
 
-    if args.candidate.resolve() == args.installed.resolve():
+    if model_files_overlap(args.candidate, args.installed):
         print("refusing to write the candidate over the installed model", file=sys.stderr)
         return 1
     if not args.installed.is_file():
@@ -514,8 +523,10 @@ def _fit_mixture(
 
     data = Path("data")
     data.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=data) as directory:
-        mixture = materialize_mixture(paths, Path(directory))
+    with (
+        tempfile.TemporaryDirectory(dir=data) as directory,
+        materialize_mixture(paths, Path(directory)) as mixture,
+    ):
         masked = phase_indices(mixture.n_players) if mask_phase else ()
         model = train_matrix(
             mixture.train_features,

@@ -1,0 +1,137 @@
+@use "../variables.scss";
+
+.trade-offer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.trade-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid variables.$border-subtle;
+
+  &__title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: variables.$gold-bright;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+  }
+}
+
+.trade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid transparent;
+
+  &.is-picked {
+    border-color: rgba(224, 179, 84, 0.45);
+    background: rgba(224, 179, 84, 0.08);
+  }
+
+  &__res {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  &__name {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: variables.$text-primary;
+  }
+
+  &__cap {
+    font-size: 0.68rem;
+    color: variables.$text-muted;
+  }
+
+  &__stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid variables.$border-subtle;
+  background: rgba(255, 255, 255, 0.06);
+  color: variables.$text-primary;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover:not(:disabled) {
+    border-color: variables.$gold;
+    color: variables.$gold-bright;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.step-count {
+  min-width: 18px;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.trade-decision {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(224, 179, 84, 0.12);
+  border: 1px solid rgba(224, 179, 84, 0.35);
+
+  p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: variables.$text-primary;
+    font-weight: 600;
+  }
+
+  .trade-delta-hint {
+    font-size: 0.72rem;
+    color: variables.$gold-bright;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(224, 179, 84, 0.16);
+  }
+}
+
+@media (max-width: variables.$sm-breakpoint) {
+  .trade-offer-grid {
+    grid-template-columns: 1fr;
+  }
+}

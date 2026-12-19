@@ -1,18 +1,31 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Button,
   Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   Slider,
   Tooltip,
 } from "@mui/material";
+import AutoGraphRoundedIcon from "@mui/icons-material/AutoGraphRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import { GridLoader } from "react-spinners";
+
 import PlayerSetup from "../components/PlayerSetup";
+import StudioHeader from "../components/StudioHeader";
+import { botMeta, colorName, SEAT_COLORS, useLocale } from "../i18n";
+import type { Color } from "../utils/api.types";
 import {
   createGame,
+  deleteGame,
   getGames,
   getPlayers,
   type MapTemplate,
@@ -25,9 +38,64 @@ import {
 import "./HomePage.scss";
 
 const MAP_TEMPLATES: MapTemplate[] = ["BASE", "MINI", "TOURNAMENT"];
-const PLAYER_COLORS = ["RED", "BLUE", "ORANGE", "WHITE"] as const;
+const PLAYER_COLORS: Color[] = ["RED", "BLUE", "ORANGE", "WHITE"];
+
+interface PresetConfig {
+  id: string;
+  zhTitle: string;
+  enTitle: string;
+  zhDesc: string;
+  enDesc: string;
+  zhBadge: string;
+  enBadge: string;
+  keys: PlayerKey[];
+}
+
+const PRESETS: PresetConfig[] = [
+  {
+    id: "casual",
+    zhTitle: "新手熟悉局",
+    enTitle: "Casual Match",
+    zhDesc: "1 名人类 + 3 位进阶启发式 AI，节奏轻快",
+    enDesc: "1 Human + 3 Value Function bots",
+    zhBadge: "推荐入门",
+    enBadge: "Beginner",
+    keys: ["HUMAN", "F", "F", "W"],
+  },
+  {
+    id: "standard",
+    zhTitle: "标准竞技局",
+    enTitle: "Standard Arena",
+    zhDesc: "1 名人类 + 1 位高手 + 1 位进阶 + 1 位大师 AI",
+    enDesc: "1 Human + 1 Catanatron + 1 Value Fn + 1 Master",
+    zhBadge: "平衡对抗",
+    enBadge: "Balanced",
+    keys: ["HUMAN", "CATANATRON", "F", "COACH_MODEL"],
+  },
+  {
+    id: "grandmaster",
+    zhTitle: "宗师挑战局",
+    enTitle: "Grandmaster",
+    zhDesc: "1 名人类 + 2 位大师模型 + 1 位前瞻宗师 AI",
+    enDesc: "1 Human + 2 Master + 1 Search GM",
+    zhBadge: "高难试炼",
+    enBadge: "Hardest",
+    keys: ["HUMAN", "COACH_MODEL", "COACH_MODEL", "COACH_SEARCH"],
+  },
+];
+
+function preferredDefaultBot(entries: PlayerEntry[]): PlayerKey {
+  if (entries.some((e) => e.key === "COACH_MODEL")) {
+    return "COACH_MODEL";
+  }
+  if (entries.some((e) => e.key === "CATANATRON")) {
+    return "CATANATRON";
+  }
+  return entries.find((e) => e.is_bot)?.key ?? "CATANATRON";
+}
 
 export default function HomePage() {
+  const { locale, isZh } = useLocale();
   const [loading, setLoading] = useState(false);
   const [mapTemplate, setMapTemplate] = useState<MapTemplate>("BASE");
   const [vpsToWin, setVpsToWin] = useState(10);
@@ -36,24 +104,45 @@ export default function HomePage() {
   const [players, setPlayers] = useState<PlayerSpec[]>([
     { key: "HUMAN", params: {} },
     { key: "CATANATRON", params: {} },
-    { key: "CATANATRON", params: {} },
+    { key: "F", params: {} },
+    { key: "COACH_MODEL", params: {} },
   ]);
+  const [activePreset, setActivePreset] = useState<string>("standard");
   const [available, setAvailable] = useState<PlayerEntry[]>([]);
   const [savedGames, setSavedGames] = useState<SavedGame[]>([]);
   const [startError, setStartError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SavedGame | null>(null);
   const navigate = useNavigate();
 
-  // The server decides which players exist; the UI no longer hardcodes them.
-  useEffect(() => {
-    getPlayers()
-      .then((entries) =>
-        setAvailable(entries.filter((entry) => entry.key !== "H")),
-      )
-      .catch(() => setAvailable([]));
-    getGames()
+  const refreshGames = useCallback(() => {
+    getGames(true)
       .then(setSavedGames)
       .catch(() => setSavedGames([]));
   }, []);
+
+  useEffect(() => {
+    getPlayers()
+      .then((entries) => {
+        const filtered = entries.filter((entry) => entry.key !== "H");
+        setAvailable(filtered);
+        const keys = new Set(filtered.map((e) => e.key));
+        setPlayers((current) =>
+          current.map((spec) =>
+            keys.has(spec.key)
+              ? spec
+              : {
+                  key:
+                    spec.key === "HUMAN"
+                      ? "HUMAN"
+                      : preferredDefaultBot(filtered),
+                  params: {},
+                },
+          ),
+        );
+      })
+      .catch(() => setAvailable([]));
+    refreshGames();
+  }, [refreshGames]);
 
   const humanKeys = useMemo(
     () => new Set(available.filter((entry) => !entry.is_bot).map((e) => e.key)),
@@ -61,7 +150,7 @@ export default function HomePage() {
   );
   const isHuman = (key: PlayerKey) => humanKeys.has(key);
   const humanCount = players.filter((player) => isHuman(player.key)).length;
-  const hasInvalidHumanCount = humanCount !== 1;
+  const hasInvalidHumanCount = available.length > 0 && humanCount !== 1;
   const hasInvalidBotParams = players.some((player) => {
     const entry = available.find((option) => option.key === player.key);
     return entry?.params.some((param) => {
@@ -91,11 +180,26 @@ export default function HomePage() {
     };
   };
 
+  const applyPreset = (preset: PresetConfig) => {
+    const keys = new Set(available.map((e) => e.key));
+    const fallbackBot = preferredDefaultBot(available);
+    setActivePreset(preset.id);
+    setPlayers(
+      preset.keys.map((key) =>
+        playerSpec(
+          key === "HUMAN" || keys.size === 0 || keys.has(key)
+            ? key
+            : fallbackBot,
+        ),
+      ),
+    );
+  };
+
   const handlePlayerChange = (index: number, value: PlayerKey) => {
     if (isHuman(value) && !isHuman(players[index].key) && humanCount >= 1) {
       return;
     }
-
+    setActivePreset("custom");
     setPlayers((current) =>
       current.map((player, playerIndex) =>
         playerIndex === index ? playerSpec(value) : player,
@@ -108,6 +212,7 @@ export default function HomePage() {
     name: string,
     value: number | string | boolean | null,
   ) => {
+    setActivePreset("custom");
     setPlayers((current) =>
       current.map((player, playerIndex) =>
         playerIndex === index
@@ -118,12 +223,15 @@ export default function HomePage() {
   };
 
   const handleAddPlayer = () => {
+    setActivePreset("custom");
+    const defaultBot = preferredDefaultBot(available);
     setPlayers((current) =>
-      current.length >= 4 ? current : [...current, playerSpec("CATANATRON")],
+      current.length >= 4 ? current : [...current, playerSpec(defaultBot)],
     );
   };
 
   const handleRemovePlayer = (index: number) => {
+    setActivePreset("custom");
     setPlayers((current) =>
       current.length <= 3
         ? current
@@ -135,7 +243,6 @@ export default function HomePage() {
     if (hasInvalidHumanCount || hasInvalidBotParams || players.length < 3) {
       return;
     }
-
     setLoading(true);
     setStartError(null);
     try {
@@ -148,77 +255,102 @@ export default function HomePage() {
       });
       navigate("/games/" + gameId);
     } catch {
-      setStartError("Could not start the game. Check the player settings.");
+      setStartError(
+        isZh
+          ? "无法创建对局，请检查玩家与参数配置。"
+          : "Could not start the game. Check the player settings.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await deleteGame(deleteTarget.game_id);
+      setDeleteTarget(null);
+      refreshGames();
+    } catch {
+      setDeleteTarget(null);
+    }
+  };
+
+  const mapLabels: Record<MapTemplate, string> = isZh
+    ? { BASE: "标准地图", MINI: "迷你地图", TOURNAMENT: "锦标赛" }
+    : { BASE: "Base", MINI: "Mini", TOURNAMENT: "Tournament" };
+
   return (
     <div className="home-page">
+      <StudioHeader showBackHome={false} />
+
       <div className="home-page__inner">
-        <h1 className="logo">Catan Coach</h1>
-        {!loading ? (
-          <>
-            {savedGames.length > 0 && (
-              <section className="saved-games">
-                <div className="control-header">
-                  <span>Saved games</span>
-                  <strong>{savedGames.length}</strong>
-                </div>
-                {savedGames.map((game) => (
-                  <div key={game.game_id} className="saved-game-row">
-                    <Button
-                      className="saved-game"
-                      onClick={() =>
-                        navigate(
-                          game.status === "finished"
-                            ? `/replays/${game.game_id}`
-                            : `/games/${game.game_id}`,
-                        )
-                      }
-                    >
-                      <span>
-                        {game.players.join(" vs ")} · {game.state_index} Actions
-                      </span>
-                      <strong>
-                        {game.status === "finished"
-                          ? `${game.winning_color} won`
-                          : "Continue"}
-                      </strong>
-                    </Button>
-                    {game.status !== "finished" && (
-                      <Button
-                        className="saved-game"
-                        onClick={() => navigate(`/replays/${game.game_id}`)}
-                      >
-                        Review
-                      </Button>
-                    )}
-                  </div>
+        <section className="hero-banner">
+          <div className="hero-banner__eyebrow">
+            {isZh ? "本地单机对战 · 胜率引擎 · 深度复盘" : "Local AI · Win Probability · Deep Review"}
+          </div>
+          <h1 className="logo hero-banner__title">
+            {isZh ? "卡坦岛集成工作台" : "Catan Studio"}
+          </h1>
+          <p className="hero-banner__sub">
+            {isZh
+              ? "集成开局选点热力图、实时 4 人胜率条、受限玩家交易、多档强力 AI 与运气/决策赛后复盘。"
+              : "Opening heatmap, live 4-seat win bar, bounded domestic trades, trained LightGBM bots, and luck-vs-skill review."}
+          </p>
+        </section>
+
+        {loading ? (
+          <div className="home-loader">
+            <GridLoader color="#e0b354" size={22} />
+            <span>{isZh ? "正在生成棋盘与初始化 AI…" : "Preparing board and AI seats…"}</span>
+          </div>
+        ) : (
+          <div className="home-grid">
+            {/* Left: New Game Setup */}
+            <section className="studio-card setup-card">
+              <div className="card-heading">
+                <h2>{isZh ? "创建新对局" : "New Match"}</h2>
+                <span className="pill-meta">{isZh ? "4 人局推荐" : "4P Recommended"}</span>
+              </div>
+
+              <div className="preset-grid">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`preset-card ${
+                      activePreset === preset.id ? "is-selected" : ""
+                    }`}
+                    onClick={() => applyPreset(preset)}
+                  >
+                    <span className="preset-card__badge">
+                      {isZh ? preset.zhBadge : preset.enBadge}
+                    </span>
+                    <strong>{isZh ? preset.zhTitle : preset.enTitle}</strong>
+                    <span className="preset-card__desc">
+                      {isZh ? preset.zhDesc : preset.enDesc}
+                    </span>
+                  </button>
                 ))}
-              </section>
-            )}
-            <div className="setup-card">
-              <p className="setup-note">Open hands. Random discard choice.</p>
+              </div>
 
               <div className="control-group">
                 <div className="control-header">
-                  <span>Map Template</span>
-                  <strong>{mapTemplate}</strong>
+                  <span>{isZh ? "地图模板" : "Map Template"}</span>
+                  <strong>{mapLabels[mapTemplate]}</strong>
                 </div>
                 <div className="map-template-buttons">
                   {MAP_TEMPLATES.map((value) => (
-                    <Button
+                    <button
+                      type="button"
                       key={value}
-                      variant="contained"
                       onClick={() => setMapTemplate(value)}
-                      className={`choice-button ${
-                        mapTemplate === value ? "selected" : ""
+                      className={`segment-btn ${
+                        mapTemplate === value ? "is-selected" : ""
                       }`}
                     >
-                      {value}
-                    </Button>
+                      {mapLabels[value]}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -226,8 +358,8 @@ export default function HomePage() {
               <div className="control-row">
                 <div className="control-group compact-control">
                   <div className="control-header">
-                    <span>Points to Win</span>
-                    <strong>{vpsToWin}</strong>
+                    <span>{isZh ? "获胜点数" : "Points to Win"}</span>
+                    <strong className="tabular-nums">{vpsToWin}</strong>
                   </div>
                   <Slider
                     value={vpsToWin}
@@ -242,8 +374,8 @@ export default function HomePage() {
 
                 <div className="control-group compact-control">
                   <div className="control-header">
-                    <span>Card Discard Limit</span>
-                    <strong>{discardLimit}</strong>
+                    <span>{isZh ? "爆牌上限" : "Discard Limit"}</span>
+                    <strong className="tabular-nums">{discardLimit}</strong>
                   </div>
                   <Slider
                     value={discardLimit}
@@ -259,23 +391,21 @@ export default function HomePage() {
                 <div className="control-group compact-control switch-control">
                   <div className="control-header">
                     <span className="inline-title">
-                      Friendly Robber
+                      {isZh ? "友好强盗" : "Friendly Robber"}
                       <Tooltip
-                        title="Prevent robber placement on tiles touching opponents with 2 victory points."
+                        title={
+                          isZh
+                            ? "禁止将强盗放到仅 2 胜利点对手所在的地块"
+                            : "Prevent robber placement on tiles touching opponents with 2 VPs."
+                        }
                         arrow
-                        enterTouchDelay={0}
-                        leaveTouchDelay={3000}
                       >
-                        <IconButton
-                          size="small"
-                          className="help-button"
-                          aria-label="Friendly Robber help"
-                        >
+                        <IconButton size="small" className="help-button">
                           <HelpOutlineRoundedIcon fontSize="inherit" />
                         </IconButton>
                       </Tooltip>
                     </span>
-                    <strong>{friendlyRobber ? "On" : "Off"}</strong>
+                    <strong>{friendlyRobber ? (isZh ? "开" : "On") : isZh ? "关" : "Off"}</strong>
                   </div>
                   <Checkbox
                     className="inline-switch"
@@ -289,17 +419,35 @@ export default function HomePage() {
 
               <div className="control-group">
                 <div className="control-header">
-                  <span>Players</span>
-                  <strong>{players.length}/4</strong>
+                  <span>{isZh ? "席位与 AI 难度" : "Seats & AI Difficulty"}</span>
+                  <strong className="tabular-nums">{players.length}/4</strong>
                 </div>
+
+                {mapTemplate === "MINI" ? (
+                  <Alert severity="info" className="players-alert">
+                    {isZh
+                      ? "迷你地图按公开胜利点估算胜率，大师和宗师使用启发式策略。"
+                      : "Mini uses public victory points for estimates and heuristic play for Coach bots."}
+                  </Alert>
+                ) : players.length === 3 && (
+                  <Alert severity="info" className="players-alert">
+                    {isZh
+                      ? "提示：内置 LightGBM 胜率模型针对 4 人局训练，3 人局将自动使用胜利点基线估算胜率。"
+                      : "Note: The bundled LightGBM model is trained for 4 players; 3P uses the vp-share baseline."}
+                  </Alert>
+                )}
                 {hasInvalidHumanCount && (
                   <Alert severity="error" className="players-alert">
-                    Exactly one Human player is required.
+                    {isZh
+                      ? "单机模式需要且仅允许 1 位人类玩家。"
+                      : "Exactly one Human player is required."}
                   </Alert>
                 )}
                 {hasInvalidBotParams && (
                   <Alert severity="error" className="players-alert">
-                    Bot parameters must be valid numbers.
+                    {isZh
+                      ? "AI 高级参数必须是有效数字。"
+                      : "Bot parameters must be valid numbers."}
                   </Alert>
                 )}
                 {startError && (
@@ -307,6 +455,7 @@ export default function HomePage() {
                     {startError}
                   </Alert>
                 )}
+
                 <div className="players-list">
                   {players.map((player, index) => (
                     <PlayerSetup
@@ -327,20 +476,23 @@ export default function HomePage() {
                   ))}
                 </div>
 
-                <Button
-                  variant="contained"
-                  className="add-player-btn"
-                  disabled={players.length >= 4}
-                  onClick={handleAddPlayer}
-                >
-                  Add Player
-                </Button>
+                {players.length < 4 && (
+                  <Button
+                    variant="outlined"
+                    className="add-player-btn"
+                    startIcon={<AddRoundedIcon />}
+                    onClick={handleAddPlayer}
+                  >
+                    {isZh ? "添加玩家（升级为 4 人局）" : "Add Player (4P)"}
+                  </Button>
+                )}
               </div>
 
               <Button
                 variant="contained"
                 color="primary"
                 className="start-btn"
+                startIcon={<PlayArrowRoundedIcon />}
                 disabled={
                   hasInvalidHumanCount ||
                   hasInvalidBotParams ||
@@ -348,15 +500,140 @@ export default function HomePage() {
                 }
                 onClick={handleCreateGame}
               >
-                Start
+                {isZh ? "开始对局" : "Start Match"}
               </Button>
-            </div>
-          </>
-        ) : (
-          <GridLoader className="loader" color="#ffffff" size={60} />
+            </section>
+
+            {/* Right: Saved Games & Replays */}
+            <section className="studio-card library-card">
+              <div className="card-heading">
+                <h2>{isZh ? "历史对局与复盘库" : "Match Archive"}</h2>
+                <span className="pill-meta tabular-nums">{savedGames.length}</span>
+              </div>
+
+              {savedGames.length === 0 ? (
+                <div className="empty-library">
+                  <AutoGraphRoundedIcon className="empty-library__icon" />
+                  <p>
+                    {isZh
+                      ? "暂无本地存档。开始第一局后，进度与复盘将自动保存在本地 SQLite 中。"
+                      : "No local games yet. Matches autosave locally for resume and post-game review."}
+                  </p>
+                </div>
+              ) : (
+                <div className="saved-games-list">
+                  {savedGames.map((game) => {
+                    const isFinished = game.status === "finished";
+                    return (
+                      <div key={game.game_id} className="saved-game-card">
+                        <div className="saved-game-card__top">
+                          <span
+                            className={`status-pill ${
+                              isFinished ? "is-finished" : "is-live"
+                            }`}
+                          >
+                            {isFinished
+                              ? isZh
+                                ? `${colorName(game.winning_color ?? "", "zh")} 获胜`
+                                : `${colorName(game.winning_color ?? "", "en")} won`
+                              : isZh
+                                ? "进行中"
+                                : "In progress"}
+                          </span>
+                          <span className="saved-game-card__meta tabular-nums">
+                            {isZh
+                              ? `${game.turn_count !== undefined ? `第 ${game.turn_count} 回合 · ` : ""}${game.state_index} 步`
+                              : `${game.turn_count !== undefined ? `Turn ${game.turn_count} · ` : ""}${game.state_index} plies`}
+                          </span>
+                        </div>
+
+                        <div className="saved-game-card__lineup">
+                          {game.players.map((key, idx) => {
+                            const seatColor =
+                              game.colors?.[idx] ?? PLAYER_COLORS[idx];
+                            const meta = botMeta(key, key, locale);
+                            const vp = game.vps?.[seatColor];
+                            return (
+                              <span key={`${key}-${idx}`} className="seat-chip">
+                                <span
+                                  className="seat-chip__dot"
+                                  style={{ background: SEAT_COLORS[seatColor] }}
+                                />
+                                <span>{meta.label}</span>
+                                {vp !== undefined && (
+                                  <strong className="tabular-nums">{vp}VP</strong>
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        <div className="saved-game-card__actions">
+                          {!isFinished && (
+                            <Button
+                              size="small"
+                              variant="contained"
+                              color="primary"
+                              onClick={() => navigate(`/games/${game.game_id}`)}
+                            >
+                              {isZh ? "继续对局" : "Continue"}
+                            </Button>
+                          )}
+                          <Button
+                            size="small"
+                            variant={isFinished ? "contained" : "outlined"}
+                            color={isFinished ? "primary" : "inherit"}
+                            onClick={() => navigate(`/replays/${game.game_id}`)}
+                          >
+                            {isZh ? "深度复盘" : "Review"}
+                          </Button>
+                          <Tooltip title={isZh ? "删除存档" : "Delete match"}>
+                            <IconButton
+                              size="small"
+                              className="delete-game-btn"
+                              onClick={() => setDeleteTarget(game)}
+                            >
+                              <DeleteOutlineRoundedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
         )}
-        <div className="page-end-spacer" aria-hidden="true" />
       </div>
+
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>
+          {isZh ? "确认删除该对局存档？" : "Delete saved match?"}
+        </DialogTitle>
+        <DialogContent>
+          {isZh
+            ? "删除后将同步移除本地 SQLite 记录与复盘/时间轴缓存，且无法恢复。"
+            : "This permanently removes the saved game and its cached review/timeline."}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)}>
+            {isZh ? "取消" : "Cancel"}
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={handleConfirmDelete}
+          >
+            {isZh ? "确认删除" : "Delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }

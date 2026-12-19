@@ -1,137 +1,122 @@
 import React, { useCallback, useContext } from "react";
 import cn from "classnames";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
-import Divider from "@mui/material/Divider";
 import Drawer from "@mui/material/Drawer";
 
 import Hidden from "./Hidden";
 import PlayerStateBox from "./PlayerStateBox";
 import PlayModeToggle from "./PlayModeToggle";
-import AnalysisPanel from "./AnalysisPanel";
 import TimingSettings from "./TimingSettings";
-import { humanizeActionRecord } from "../utils/promptUtils";
+import { actionRecordText, useLocale } from "../i18n";
 import { store } from "../store";
 import ACTIONS from "../actions";
 import { getHumanColor, playerKey } from "../utils/stateUtils";
 import {
   type GameState,
-  type LiveAnalysis,
-  type SearchSnapshot,
+  type WinProbabilitiesResponse,
 } from "../utils/api.types";
 import { type PlayMode } from "../utils/playMode";
 import { isTabOrShift, type InteractionEvent } from "../utils/events";
 
 import "./LeftDrawer.scss";
 
-function SeatLabel({ gameState }: { gameState: GameState }) {
-  const humanColor = getHumanColor(gameState);
-  if (!humanColor) {
-    return null;
-  }
-  return (
-    <div
-      className="perspective-toggle"
-      title="Showing only what your seat can see"
-    >
-      Playing as {humanColor}
-    </div>
-  );
-}
-
 function DrawerContent({
   gameState,
+  winData,
+  hideWinRate = false,
   playMode,
   onPlayModeChange,
-  analysis,
-  snapshot,
-  onStopSearch,
-  onResumeSearch,
-  onHoverAction,
   presentationDelay,
   onPresentationDelay,
 }: {
   gameState: GameState;
+  winData?: WinProbabilitiesResponse | null;
+  hideWinRate?: boolean;
   playMode?: PlayMode;
   onPlayModeChange?: (mode: PlayMode) => void;
-  analysis?: LiveAnalysis | null;
-  snapshot?: SearchSnapshot | null;
-  onStopSearch?: () => void;
-  onResumeSearch?: () => void;
-  onHoverAction?: (action: string | null) => void;
   presentationDelay?: number;
   onPresentationDelay?: (milliseconds: number) => void;
 }) {
-  const playerSections = gameState.colors.map((color) => {
-    const key = playerKey(gameState, color);
-    return (
-      <React.Fragment key={color}>
-        <PlayerStateBox
-          playerState={gameState.player_state}
-          playerKey={key}
-          color={color}
-        />
-        <Divider />
-      </React.Fragment>
-    );
-  });
+  const { locale, isZh } = useLocale();
+  const humanColor = getHumanColor(gameState);
 
   return (
-    <>
-      {playMode && onPlayModeChange && (
-        <PlayModeToggle mode={playMode} onChange={onPlayModeChange} />
+    <div className="left-drawer-inner">
+      {(playMode || presentationDelay !== undefined) && (
+        <div className="drawer-controls">
+          {playMode && onPlayModeChange && (
+            <PlayModeToggle mode={playMode} onChange={onPlayModeChange} />
+          )}
+          {presentationDelay !== undefined && onPresentationDelay && (
+            <TimingSettings
+              presentationDelay={presentationDelay}
+              onPresentationDelay={onPresentationDelay}
+            />
+          )}
+        </div>
       )}
-      {presentationDelay !== undefined && onPresentationDelay && (
-        <TimingSettings
-          presentationDelay={presentationDelay}
-          onPresentationDelay={onPresentationDelay}
-        />
-      )}
-      <SeatLabel gameState={gameState} />
-      {(analysis || snapshot) && (
-        <AnalysisPanel
-          analysis={analysis}
-          snapshot={snapshot}
-          onStop={onStopSearch}
-          onResume={onResumeSearch}
-          onHoverAction={onHoverAction}
-        />
-      )}
-      {playerSections}
-      <div className="log">
-        {gameState.action_records
-          .slice()
-          .reverse()
-          .map((actionRecord, i) => (
-            <div
-              key={i}
-              className={cn("action foreground", actionRecord[0][0])}
-            >
-              {humanizeActionRecord(gameState, actionRecord)}
-            </div>
-          ))}
+
+      <div className="drawer-section-label">
+        {isZh ? "玩家状态" : "Seats"}
       </div>
-    </>
+      <div className="players-stack">
+        {gameState.colors.map((color) => {
+          const key = playerKey(gameState, color);
+          return (
+            <React.Fragment key={color}>
+              <PlayerStateBox
+                playerState={gameState.player_state}
+                playerKey={key}
+                color={color}
+                isCurrent={gameState.current_color === color}
+                isHuman={humanColor === color}
+                winProbability={winData?.win_probabilities[color]}
+                winDelta={winData?.deltas[color]}
+                hideWinRate={hideWinRate}
+              />
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      <div className="drawer-section-label">
+        {isZh ? "行动日志" : "Action Log"}
+      </div>
+      <div className="log">
+        {gameState.action_records.length === 0 ? (
+          <div className="log-empty">
+            {isZh ? "等待第一步操作…" : "Waiting for the first move…"}
+          </div>
+        ) : (
+          gameState.action_records
+            .slice()
+            .reverse()
+            .map((actionRecord, i) => (
+              <div
+                key={i}
+                className={cn("log-row", `seat-${actionRecord[0][0].toLowerCase()}`)}
+              >
+                {actionRecordText(gameState, actionRecord, locale)}
+              </div>
+            ))
+        )}
+      </div>
+    </div>
   );
 }
 
 export default function LeftDrawer({
+  winData,
+  hideWinRate = false,
   playMode,
   onPlayModeChange,
-  analysis,
-  snapshot,
-  onStopSearch,
-  onResumeSearch,
-  onHoverAction,
   presentationDelay,
   onPresentationDelay,
 }: {
+  winData?: WinProbabilitiesResponse | null;
+  hideWinRate?: boolean;
   playMode?: PlayMode;
   onPlayModeChange?: (mode: PlayMode) => void;
-  analysis?: LiveAnalysis | null;
-  snapshot?: SearchSnapshot | null;
-  onStopSearch?: () => void;
-  onResumeSearch?: () => void;
-  onHoverAction?: (action: string | null) => void;
   presentationDelay?: number;
   onPresentationDelay?: (milliseconds: number) => void;
 } = {}) {
@@ -140,24 +125,20 @@ export default function LeftDrawer({
 
   const openLeftDrawer = useCallback(
     (event: InteractionEvent) => {
-      if (isTabOrShift(event)) {
-        return;
-      }
-
+      if (isTabOrShift(event)) return;
       dispatch({ type: ACTIONS.SET_LEFT_DRAWER_OPENED, data: true });
     },
     [dispatch],
   );
   const closeLeftDrawer = useCallback(
     (event: InteractionEvent) => {
-      if (isTabOrShift(event)) {
-        return;
-      }
-
+      if (isTabOrShift(event)) return;
       dispatch({ type: ACTIONS.SET_LEFT_DRAWER_OPENED, data: false });
     },
     [dispatch],
   );
+
+  if (!state.gameState) return null;
 
   return (
     <>
@@ -173,14 +154,11 @@ export default function LeftDrawer({
           onKeyDown={closeLeftDrawer}
         >
           <DrawerContent
-            gameState={state.gameState as GameState}
+            gameState={state.gameState}
+            winData={winData}
+            hideWinRate={hideWinRate}
             playMode={playMode}
             onPlayModeChange={onPlayModeChange}
-            analysis={analysis}
-            snapshot={snapshot}
-            onStopSearch={onStopSearch}
-            onResumeSearch={onResumeSearch}
-            onHoverAction={onHoverAction}
             presentationDelay={presentationDelay}
             onPresentationDelay={onPresentationDelay}
           />
@@ -192,14 +170,11 @@ export default function LeftDrawer({
       >
         <Drawer className="left-drawer" anchor="left" variant="permanent" open>
           <DrawerContent
-            gameState={state.gameState as GameState}
+            gameState={state.gameState}
+            winData={winData}
+            hideWinRate={hideWinRate}
             playMode={playMode}
             onPlayModeChange={onPlayModeChange}
-            analysis={analysis}
-            snapshot={snapshot}
-            onStopSearch={onStopSearch}
-            onResumeSearch={onResumeSearch}
-            onHoverAction={onHoverAction}
             presentationDelay={presentationDelay}
             onPresentationDelay={onPresentationDelay}
           />

@@ -1,7 +1,12 @@
 import classnames from "classnames";
 
 import { SQRT3 } from "../utils/coordinates";
-import type { GameAction, GameState, TileCoordinate } from "../utils/api.types";
+import type {
+  GameAction,
+  GameState,
+  OpeningNodeScore,
+  TileCoordinate,
+} from "../utils/api.types";
 import { sameEdge, type BoardHighlight } from "../utils/boardTarget";
 import Tile from "./Tile";
 import Node from "./Node";
@@ -16,19 +21,12 @@ import "./Board.scss";
  */
 function computeDefaultSize(divWidth: number, divHeight: number): number {
   const numLevels = 6; // 3 rings + 1/2 a tile for the outer water ring
-  // divHeight = numLevels * (3h/4) + (h/4), implies:
   const maxSizeThatRespectsHeight = (4 * divHeight) / (3 * numLevels + 1) / 2;
   const correspondingWidth = SQRT3 * maxSizeThatRespectsHeight;
-  let size: number;
   if (numLevels * correspondingWidth < divWidth) {
-    // thus complete board would fit if we pick size based on height (height is limiting factor)
-    size = maxSizeThatRespectsHeight;
-  } else {
-    // we'll have to decide size based on width.
-    const maxSizeThatRespectsWidth = divWidth / numLevels / SQRT3;
-    size = maxSizeThatRespectsWidth;
+    return maxSizeThatRespectsHeight;
   }
-  return size;
+  return divWidth / numLevels / SQRT3;
 }
 
 type BoardProps = {
@@ -49,10 +47,14 @@ type BoardProps = {
   gameState: GameState;
   leftInset?: number;
   rightInset?: number;
+  topInset?: number;
+  bottomInset?: number;
   show: boolean;
   isMovingRobber: boolean;
   robberCoordinates?: Set<string>;
   highlight?: BoardHighlight;
+  openingNodes?: OpeningNodeScore[];
+  onHoverNode?: (nodeId: number | null) => void;
 };
 
 export default function Board({
@@ -67,19 +69,30 @@ export default function Board({
   gameState,
   leftInset = 0,
   rightInset = 0,
+  topInset = 58,
+  bottomInset = 138,
   show,
   isMovingRobber,
   robberCoordinates,
   highlight,
+  openingNodes,
+  onHoverNode,
 }: BoardProps) {
-  // TODO: Keep in sync with CSS
-  const containerHeight = height - 144 - 38 - 40;
-  const containerWidth = width - leftInset - rightInset;
+  const containerHeight = Math.max(180, height - topInset - bottomInset);
+  const containerWidth = Math.max(240, width - leftInset - rightInset);
   const center: [number, number] = [containerWidth / 2, containerHeight / 2];
   const size = computeDefaultSize(containerWidth, containerHeight);
   if (!size) {
     return null;
   }
+
+  const heatMap = new Map<number, OpeningNodeScore>();
+  if (openingNodes && openingNodes.length > 0) {
+    for (const item of openingNodes) {
+      heatMap.set(item.node_id, item);
+    }
+  }
+  const totalCandidates = openingNodes?.length ?? 0;
 
   const tiles = gameState.tiles.map(({ coordinate, tile }) => {
     const tileKey = `${coordinate}`;
@@ -104,8 +117,14 @@ export default function Board({
   const nodes = Object.values(gameState.nodes).map(
     ({ color, building, direction, tile_coordinate, id }) => {
       const spotlight = highlight?.nodeId === id;
+      const heatScore = heatMap.get(id);
+      const heatPercentile =
+        heatScore && totalCandidates > 1
+          ? 1 - (heatScore.rank - 1) / (totalCandidates - 1)
+          : 1;
       return (
         <Node
+          id={id}
           key={id}
           center={center}
           size={size}
@@ -117,6 +136,9 @@ export default function Board({
             spotlight || (!replayMode && !!nodeActions && id in nodeActions)
           }
           spotlight={spotlight}
+          heatScore={heatScore}
+          heatPercentile={heatPercentile}
+          onHover={onHoverNode}
           onClick={buildOnNodeClick(
             id,
             nodeActions ? nodeActions[id] : undefined,

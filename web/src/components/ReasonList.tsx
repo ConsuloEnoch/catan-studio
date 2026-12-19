@@ -1,9 +1,10 @@
+import { reasonHint, reasonName, useLocale } from "../i18n";
 import type { AnalysisReason } from "../utils/api.types";
-import { reasonHint, reasonName } from "../utils/reasons";
 
 import "./ReasonList.scss";
 
 export default function ReasonList({ reasons }: { reasons: AnalysisReason[] }) {
+  const { locale } = useLocale();
   if (reasons.length === 0) {
     return null;
   }
@@ -19,9 +20,9 @@ export default function ReasonList({ reasons }: { reasons: AnalysisReason[] }) {
                 ? "is-down"
                 : undefined
           }
-          title={reasonHint(reason)}
+          title={reasonHint(reason, locale)}
         >
-          {reasonName(reason.label)}
+          {reasonName(reason.label, locale)}
         </li>
       ))}
     </ul>

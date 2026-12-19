@@ -1,30 +1,46 @@
 @use "../variables.scss";
 
 .resource-cards {
-  height: 40px;
+  min-height: 36px;
   display: flex;
-  gap: 6px;
-
-  margin-bottom: variables.$sm-gutter;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 8px;
 
   .card {
-    border-radius: 4px;
+    border-radius: 6px;
+    padding: 2px;
     div {
-      background: #151313;
-      color: white;
-
-      width: 21px;
-      height: 36px;
-
+      background: rgba(11, 18, 26, 0.9);
+      color: variables.$text-primary;
+      min-width: 24px;
+      height: 32px;
+      padding: 0 3px;
+      border-radius: 4px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 0.8rem;
-      font-weight: bold;
-      position: relative;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.05;
+    }
+
+    .card-micro {
+      font-size: 0.56rem;
+      font-weight: 600;
+      opacity: 0.8;
     }
   }
+
+  .separator {
+    width: 1px;
+    height: 22px;
+    background: variables.$border-subtle;
+    margin: 0 2px;
+  }
+
   .wood-cards {
     background: variables.$wood;
   }
@@ -41,14 +57,15 @@
     background: variables.$ore;
   }
   .dev-cards {
-    background: purple;
-    div {
-      font-size: 0.7rem;
-    }
+    background: #8c5ed6;
   }
-  // A hand seen from another seat: countable, not readable.
   .hidden-cards {
-    background: #6b6b6b;
+    background: #4e6275;
+  }
+
+  .empty-hand-label {
+    font-size: 0.72rem;
+    color: variables.$text-muted;
   }
 }
 
@@ -56,39 +73,137 @@
   display: flex;
   justify-content: center;
   align-items: center;
-
-  width: 25px;
-  height: 40px;
 }
 
 .player-state-box {
-  padding: 8px variables.$sm-gutter 4px;
+  padding: 10px 11px;
+  margin: 0 0 8px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid variables.$border-subtle;
+  transition: all 180ms ease;
+
+  &.is-current {
+    border-color: rgba(224, 179, 84, 0.58);
+    background: linear-gradient(
+      135deg,
+      rgba(224, 179, 84, 0.11),
+      rgba(255, 255, 255, 0.02)
+    );
+    box-shadow: 0 0 0 1px rgba(224, 179, 84, 0.2);
+  }
+
+  &.is-human:not(.is-current) {
+    border-color: rgba(62, 160, 255, 0.26);
+  }
+
+  .seat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+
+  .seat-identity {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .seat-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+  }
 
   .seat-name {
-    margin-bottom: 4px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    color: variables.$text-primary;
   }
 
-  max-width: variables.$sm-breakpoint;
-  margin: 0 auto;
-  width: 100%;
+  .seat-tag {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 700;
+
+    &.is-you {
+      color: #8cc8ff;
+      background: rgba(62, 160, 255, 0.16);
+    }
+
+    &.is-turn {
+      color: variables.$gold-ink;
+      background: variables.$gold;
+    }
+  }
+
+  .seat-winrate {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-shrink: 0;
+
+    &__val {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: variables.$text-primary;
+    }
+
+    &__delta {
+      font-size: 0.66rem;
+      font-weight: 700;
+      &.is-up {
+        color: variables.$emerald;
+      }
+      &.is-down {
+        color: variables.$coral;
+      }
+    }
+  }
 
   .scores {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .score-pill {
     display: flex;
-    justify-content: space-between;
-  }
-
-  .num-knights,
-  .num-roads,
-  .victory-points {
     flex-direction: column;
-    width: 50px;
-    height: 40px;
-  }
+    align-items: center;
+    padding: 4px 2px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.05);
 
-  .bold {
-    font-weight: bold;
+    &__val {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: variables.$text-primary;
+      line-height: 1.1;
+    }
+
+    small {
+      font-size: 0.62rem;
+      color: variables.$text-muted;
+    }
+
+    &.is-awarded {
+      border-color: rgba(224, 179, 84, 0.55);
+      background: rgba(224, 179, 84, 0.14);
+      .score-pill__val {
+        color: variables.$gold-bright;
+      }
+    }
+
+    &.is-vp .score-pill__val {
+      color: variables.$gold-bright;
+    }
   }
 }

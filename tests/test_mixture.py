@@ -9,7 +9,7 @@ import pytest
 
 from catan_coach.domain.corpus import TRAIN, VALIDATION
 from catan_coach.domain.manifest import MANIFEST_NAME, CorpusManifest
-from catan_coach.engine.mixture import iter_validation_games, player_count
+from catan_coach.engine.mixture import iter_validation_games, materialize_mixture, player_count
 
 
 def _manifest(directory: Path, *, games: int, dropped: int = 0) -> None:
@@ -69,6 +69,19 @@ def test_training_refuses_a_missing_manifest(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="manifest is missing"):
         list(iter_validation_games([tmp_path]))
+
+
+def test_mapped_arrays_close_if_training_aborts(tmp_path: Path) -> None:
+    _write(tmp_path, "00000.parquet", 1, TRAIN)
+    _write(tmp_path, "00001.parquet", 2, VALIDATION)
+    _manifest(tmp_path, games=2)
+    work = tmp_path / "mapped"
+    with pytest.raises(RuntimeError, match="interrupted"), materialize_mixture([tmp_path], work):
+        raise RuntimeError("interrupted")
+    files = list(work.glob("*.npy"))
+    assert len(files) == 4
+    for file in files:
+        file.unlink()
 
 
 def test_training_refuses_a_drop_rate_above_one_percent(tmp_path: Path) -> None:

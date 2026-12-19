@@ -10,6 +10,7 @@ import { postAction } from "../utils/apiClient";
 type SubmitDiscardBatchParams = {
   discardActionType: DiscardGameAction[1];
   gameId: string;
+  stateIndex: number;
   humanColor: GameAction[0];
   resources: ResourceCard[];
 };
@@ -21,6 +22,7 @@ export function useDiscardBatchSubmission() {
     async ({
       discardActionType,
       gameId,
+      stateIndex,
       humanColor,
       resources,
     }: SubmitDiscardBatchParams): Promise<GameState> => {
@@ -29,7 +31,8 @@ export function useDiscardBatchSubmission() {
         let nextGameState: GameState | null = null;
         for (const resource of resources) {
           const action: GameAction = [humanColor, discardActionType, resource];
-          nextGameState = await postAction(gameId, action);
+          nextGameState = await postAction(gameId, stateIndex, action);
+          stateIndex = nextGameState.state_index;
         }
 
         if (nextGameState === null) {

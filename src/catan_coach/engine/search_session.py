@@ -76,6 +76,18 @@ class SearchHub:
         self._cache = SearchCache()
         self._lock = threading.Lock()
 
+    def close(self) -> None:
+        """Wake paused jobs as well, and join outside the lock used to publish results."""
+        with self._lock:
+            jobs = list(self._jobs.values())
+            self._jobs.clear()
+            for job in jobs:
+                job.stop.set()
+                job.proceed.set()
+        for job in jobs:
+            if job.thread is not None:
+                job.thread.join()
+
     def start(
         self,
         game: Game,

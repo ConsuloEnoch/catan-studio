@@ -225,7 +225,9 @@ def _file_hash(path: Path) -> str:
 def _write_json(path: Path, document: Mapping[str, object]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(document, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    temporary.write_text(
+        json.dumps(document, sort_keys=True, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     os.replace(temporary, path)
 
 

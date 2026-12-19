@@ -1,6 +1,7 @@
 import { Button, Dialog, DialogContent, DialogTitle } from "@mui/material";
 
-import type { MoveRobberAction } from "../utils/api.types";
+import { colorName, SEAT_COLORS, useLocale } from "../i18n";
+import type { Color, MoveRobberAction } from "../utils/api.types";
 
 export default function RobberChoice({
   actions,
@@ -11,15 +12,41 @@ export default function RobberChoice({
   onChoose: (action: MoveRobberAction) => void;
   onClose: () => void;
 }) {
+  const { locale, isZh } = useLocale();
   return (
-    <Dialog open={actions !== null} onClose={onClose}>
-      <DialogTitle>Who do you rob?</DialogTitle>
-      <DialogContent>
+    <Dialog open={actions !== null} onClose={onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>
+        {isZh ? "选择要抢劫的对手" : "Who do you rob?"}
+      </DialogTitle>
+      <DialogContent sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         {actions?.map((action) => {
-          const victim = action[2][1] ?? "Nobody";
+          const victim = action[2][1];
+          const label = victim
+            ? colorName(victim, locale)
+            : isZh
+              ? "不抢劫任何人"
+              : "Nobody";
           return (
-            <Button key={victim} onClick={() => onChoose(action)}>
-              {victim}
+            <Button
+              key={victim ?? "none"}
+              variant="outlined"
+              color="primary"
+              onClick={() => onChoose(action)}
+              startIcon={
+                victim ? (
+                  <span
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: "50%",
+                      background: SEAT_COLORS[victim as Color] ?? "#888",
+                      display: "inline-block",
+                    }}
+                  />
+                ) : undefined
+              }
+            >
+              {label}
             </Button>
           );
         })}

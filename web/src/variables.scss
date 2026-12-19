@@ -1,24 +1,51 @@
-// Taken from https://material-ui.com/customization/breakpoints/
+// Breakpoints (aligned with MUI theme)
 $sm-breakpoint: 600px;
 $md-breakpoint: 960px;
 $lg-breakpoint: 1280px;
 
-$left-drawer: 260px;
-$right-drawer: 340px;
-
+// Studio layout dimensions
+$header-height: 58px;
+$left-drawer: 272px;
+$right-drawer: 356px;
 $sm-gutter: 10px;
 
-$black: #030000;
-$dark-gray: #151313;
+// Deep-Ocean & Warm-Gold Surface Palette
+$bg-abyss: #0a1118;
+$bg-ocean: #101a25;
+$bg-panel: rgba(16, 26, 37, 0.9);
+$bg-panel-solid: #111c27;
+$bg-elevated: rgba(24, 38, 53, 0.92);
+$bg-glass: rgba(255, 255, 255, 0.045);
 
-$blue: #2278ff;
-$red: #fe0400;
-$orange: #ffa500;
-$white: white;
+$border-subtle: rgba(255, 255, 255, 0.09);
+$border-gold: rgba(224, 179, 84, 0.34);
 
-$wood: #119822;
-$brick: #cc0300;
-$wheat: #fac60c;
-$sheep: #87ff65;
-$darker-sheep: #72cf57;
-$ore: #616166;
+$text-primary: #f4f1ea;
+$text-secondary: #a8b5c2;
+$text-muted: #76889a;
+
+$gold: #e0b354;
+$gold-bright: #f0ca72;
+$gold-ink: #1a1306;
+
+$emerald: #35c984;
+$amber: #f2a93b;
+$coral: #ef6461;
+
+// Legacy aliases kept for compatibility
+$black: #0a1118;
+$dark-gray: #111c27;
+
+// Seat colors (tuned for WCAG contrast on deep ocean surfaces)
+$red: #f05d5e;
+$blue: #3ea0ff;
+$orange: #f59f3d;
+$white: #eef2f7;
+
+// Resource colors (cohesive tabletop palette)
+$wood: #2e9c59;
+$brick: #cf5a45;
+$wheat: #ebc04a;
+$sheep: #8bd463;
+$darker-sheep: #6db548;
+$ore: #7e8da0;

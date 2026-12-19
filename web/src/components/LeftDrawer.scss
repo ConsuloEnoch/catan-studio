@@ -1,80 +1,137 @@
 @use "../variables.scss";
 
-$dark-divider: rgb(255 255 255 / 8%);
-
 .left-drawer {
   .MuiDrawer-paper {
     display: flex;
     flex-direction: column;
     width: variables.$left-drawer;
-    background: #101412;
-    color: #f3f0e8;
+    top: variables.$header-height;
+    height: calc(100% - #{variables.$header-height});
+    background: linear-gradient(180deg, #0e1823 0%, #0b131c 100%);
+    color: variables.$text-primary;
+    border-right: 1px solid variables.$border-subtle;
   }
+}
 
-  .play-mode-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 12px 12px 4px;
-    padding: 4px 8px 4px 14px;
-    border: 1px solid rgb(255 255 255 / 8%);
-    border-radius: 999px;
-    background: rgb(255 255 255 / 4%);
-    font-size: 0.82rem;
+.left-drawer-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 10px 12px;
+  gap: 6px;
+}
+
+.drawer-controls {
+  padding-bottom: 8px;
+  border-bottom: 1px solid variables.$border-subtle;
+}
+
+.play-mode-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid variables.$border-subtle;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 0.78rem;
+  color: variables.$text-muted;
+
+  .is-active {
+    color: variables.$gold-bright;
+    font-weight: 700;
   }
+}
 
-  .timing-settings {
-    margin: 8px 12px 0;
-    color: #b7b1a4;
-    font-size: 0.78rem;
-  }
+.timing-settings {
+  margin-top: 8px;
+  color: variables.$text-secondary;
+  font-size: 0.74rem;
+}
 
-  .presentation-delay {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+.presentation-delay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 
-  .presentation-delay input {
-    width: 72px;
-    border: 1px solid rgb(255 255 255 / 14%);
+  input {
+    width: 68px;
+    border: 1px solid variables.$border-subtle;
     border-radius: 8px;
-    background: rgb(255 255 255 / 4%);
-    color: #f3f0e8;
-    padding: 4px 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: variables.$text-primary;
+    padding: 3px 7px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.search-budget-hint {
+  margin: 4px 0 0;
+  font-size: 0.68rem;
+  color: variables.$text-muted;
+  line-height: 1.35;
+}
+
+.drawer-section-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: variables.$text-muted;
+  margin-top: 4px;
+  padding: 0 2px;
+}
+
+.players-stack {
+  flex: none;
+}
+
+.log {
+  flex: 1;
+  min-height: 90px;
+  overflow-y: auto;
+  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid variables.$border-subtle;
+  padding: 6px 2px 10px 0;
+
+  .log-empty {
+    color: variables.$text-muted;
+    text-align: center;
+    padding: 16px 8px;
   }
 
-  .search-budget-hint {
-    margin: 6px 0 0;
-  }
+  .log-row {
+    padding: 5px 8px;
+    border-radius: 7px;
+    margin-bottom: 3px;
+    line-height: 1.35;
+    background: rgba(255, 255, 255, 0.02);
+    border-left: 3px solid transparent;
+    color: variables.$text-secondary;
 
-  .perspective-toggle {
-    margin: 8px 12px;
-    color: #b7b1a4;
-    font-size: 0.78rem;
-  }
-
-  .MuiDivider-root {
-    background: $dark-divider;
-  }
-
-  .MuiDrawer-paperAnchorDockedLeft {
-    border-color: $dark-divider;
-  }
-
-  .log {
-    flex: 1;
-    min-height: 120px;
-    overflow-y: auto;
-    font-size: 0.8rem;
-    display: flex;
-    flex-direction: column-reverse;
-    scrollbar-width: thin;
-    scrollbar-color: #454545 #101412;
-
-    .action {
-      padding: 8px 12px;
+    &.seat-red {
+      border-left-color: variables.$red;
     }
+    &.seat-blue {
+      border-left-color: variables.$blue;
+    }
+    &.seat-orange {
+      border-left-color: variables.$orange;
+    }
+    &.seat-white {
+      border-left-color: variables.$white;
+    }
+  }
+}
+
+@media (max-width: variables.$md-breakpoint) {
+  .left-drawer .MuiDrawer-paper {
+    top: 0;
+    height: 100%;
   }
 }

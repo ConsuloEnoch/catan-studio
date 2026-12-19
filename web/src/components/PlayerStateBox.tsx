@@ -1,18 +1,37 @@
 import cn from "classnames";
 
-import "./PlayerStateBox.scss";
+import {
+  colorName,
+  formatDelta,
+  formatPercent,
+  SEAT_COLORS,
+  useLocale,
+} from "../i18n";
 import { type Color, type PlayerState } from "../utils/api.types";
 import ResourceCards from "./ResourceCards";
+
+import "./PlayerStateBox.scss";
 
 export default function PlayerStateBox({
   playerState,
   playerKey,
   color,
+  isCurrent = false,
+  isHuman = false,
+  winProbability,
+  winDelta,
+  hideWinRate = false,
 }: {
   playerState: PlayerState;
   playerKey: string;
   color: Color;
+  isCurrent?: boolean;
+  isHuman?: boolean;
+  winProbability?: number;
+  winDelta?: number;
+  hideWinRate?: boolean;
 }) {
+  const { locale, isZh } = useLocale();
   const numberValue = (suffix: string) => {
     const value = playerState[`${playerKey}_${suffix}`];
     return typeof value === "number" ? value : 0;
@@ -22,37 +41,77 @@ export default function PlayerStateBox({
       ? "VICTORY_POINTS"
       : "ACTUAL_VICTORY_POINTS",
   );
+  const hasArmy = Boolean(playerState[`${playerKey}_HAS_ARMY`]);
+  const hasRoad = Boolean(playerState[`${playerKey}_HAS_ROAD`]);
+
   return (
-    <div className={cn("player-state-box foreground", color)}>
-      <div className="seat-name">{color}</div>
+    <div
+      className={cn("player-state-box", color, {
+        "is-current": isCurrent,
+        "is-human": isHuman,
+      })}
+    >
+      <div className="seat-header">
+        <div className="seat-identity">
+          <span
+            className="seat-dot"
+            style={{ background: SEAT_COLORS[color] }}
+          />
+          <span className="seat-name">{colorName(color, locale)}</span>
+          {isHuman && (
+            <span className="seat-tag is-you">{isZh ? "你" : "YOU"}</span>
+          )}
+          {isCurrent && (
+            <span className="seat-tag is-turn">
+              {isZh ? "行动中" : "TURN"}
+            </span>
+          )}
+        </div>
+        {!hideWinRate && winProbability !== undefined && (
+          <div className="seat-winrate tabular-nums">
+            <span className="seat-winrate__val">
+              {formatPercent(winProbability)}
+            </span>
+            {winDelta !== undefined && Math.abs(winDelta) >= 0.005 && (
+              <span
+                className={
+                  winDelta > 0 ? "seat-winrate__delta is-up" : "seat-winrate__delta is-down"
+                }
+              >
+                {formatDelta(winDelta)}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       <ResourceCards playerState={playerState} playerKey={playerKey} />
+
       <div className="scores">
         <div
-          className={cn("num-knights center-text", {
-            bold: Boolean(playerState[`${playerKey}_HAS_ARMY`]),
-          })}
-          title="Knights Played"
+          className={cn("score-pill", { "is-awarded": hasArmy })}
+          title={isZh ? "已打出骑士数" : "Knights Played"}
         >
-          <span>{numberValue("PLAYED_KNIGHT")}</span>
-          <small>knights</small>
+          <span className="score-pill__val tabular-nums">
+            {numberValue("PLAYED_KNIGHT")}
+          </span>
+          <small>{isZh ? "骑士" : "Knights"}</small>
         </div>
         <div
-          className={cn("num-roads center-text", {
-            bold: Boolean(playerState[`${playerKey}_HAS_ROAD`]),
-          })}
-          title="Longest Road"
+          className={cn("score-pill", { "is-awarded": hasRoad })}
+          title={isZh ? "最长道路长度" : "Longest Road"}
         >
-          {numberValue("LONGEST_ROAD_LENGTH")}
-          <small>roads</small>
+          <span className="score-pill__val tabular-nums">
+            {numberValue("LONGEST_ROAD_LENGTH")}
+          </span>
+          <small>{isZh ? "最长路" : "Road"}</small>
         </div>
         <div
-          className={cn("victory-points center-text", {
-            bold: actualVps >= 10,
-          })}
-          title="Victory Points"
+          className={cn("score-pill is-vp", { "is-awarded": actualVps >= 10 })}
+          title={isZh ? "胜利点数" : "Victory Points"}
         >
-          {actualVps}
-          <small>VPs</small>
+          <span className="score-pill__val tabular-nums">{actualVps}</span>
+          <small>{isZh ? "胜利点" : "VP"}</small>
         </div>
       </div>
     </div>

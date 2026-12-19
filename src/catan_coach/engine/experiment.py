@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import itertools
-import json
 import math
 import random
 from collections.abc import Callable
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-import lightgbm as lgb
 from catanatron.game import Game
 from catanatron.models.enums import Action
 from catanatron.models.player import Color, Player
@@ -26,7 +24,6 @@ from catan_coach.domain.experiment import (
     ScheduledGame,
     SeatResult,
 )
-from catan_coach.domain.probability_map import ProbabilityMap
 from catan_coach.engine.behavior import BehaviorTracker
 from catan_coach.engine.board import corpus_map
 from catan_coach.engine.model_player import WinProbabilityPlayer
@@ -198,28 +195,25 @@ def _load_model(policy: FrozenPolicySpec) -> GbdtModel:
     path = Path(policy.model_path)
     if not path.is_file():
         raise ValueError(f"missing model file {path}")
-    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    trees = path.read_bytes()
+    digest = hashlib.sha256(trees).hexdigest()
     if digest != policy.model_hash:
         raise ValueError(f"model hash for {policy.name} does not match {path}")
     sidecar_hash: str | None = None
-    probability_map = None
+    calibration = None
     if policy.sidecar_path is not None:
         sidecar = Path(policy.sidecar_path)
         if not sidecar.is_file():
             raise ValueError(f"missing calibration sidecar {sidecar}")
-        sidecar_hash = hashlib.sha256(sidecar.read_bytes()).hexdigest()
+        calibration = sidecar.read_bytes()
+        sidecar_hash = hashlib.sha256(calibration).hexdigest()
         if sidecar_hash != policy.sidecar_hash:
             raise ValueError(f"sidecar hash for {policy.name} does not match {sidecar}")
-        probability_map = ProbabilityMap.from_json_knots(json.loads(sidecar.read_text())["knots"])
     key = (digest, sidecar_hash)
     cached = _MODELS.get(key)
     if cached is not None:
         return cached
-    model = GbdtModel(
-        lgb.Booster(model_file=str(path)),
-        name=policy.name,
-        probability_map=probability_map,
-    )
+    model = GbdtModel.from_bytes(trees, name=policy.name, calibration=calibration)
     _MODELS[key] = model
     return model
 

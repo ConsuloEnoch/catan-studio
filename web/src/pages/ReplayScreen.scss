@@ -1,38 +1,125 @@
 @use "../variables.scss";
 
-main {
-  background: variables.$black;
-  color: white;
-  height: 100%;
+.replay-screen {
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 50% 38%,
+      rgba(26, 52, 77, 0.45) 0%,
+      rgba(10, 17, 24, 0.96) 72%
+    ),
+    variables.$bg-abyss;
+  color: variables.$text-primary;
+}
 
-  .logo {
-    margin: 4px 16px 0;
-    font-size: 1.15rem;
-    text-align: center;
-  }
+.replay-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
 
-  .winner {
-    margin: 0;
-    text-align: center;
-  }
+.replay-board-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
 
-  .loader {
+  .board-container {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
+    width: 100%;
     display: flex;
     justify-content: center;
     align-items: center;
+
+    .react-transform-wrapper,
+    .react-transform-component,
+    .react-transform-element {
+      height: 100%;
+      width: 100%;
+    }
+
+    .board {
+      position: relative;
+      opacity: 0;
+      height: 100%;
+      width: 100%;
+      transition: opacity 220ms ease;
+    }
+
+    .board.show {
+      opacity: 1;
+    }
+  }
+}
+
+.replay-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 14px 10px;
+  background: linear-gradient(
+    180deg,
+    rgba(13, 21, 30, 0.95) 0%,
+    rgba(10, 17, 24, 0.98) 100%
+  );
+  border-top: 1px solid variables.$border-subtle;
+  z-index: 15;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  &__title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: variables.$gold-bright;
+  }
+
+  &__hint {
+    font-size: 0.68rem;
+    color: variables.$text-muted;
+    margin-left: auto;
+  }
+}
+
+.dock-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid variables.$border-subtle;
+  background: variables.$bg-glass;
+  color: variables.$text-secondary;
+  cursor: pointer;
+
+  &:hover {
+    color: variables.$gold-bright;
+    border-color: variables.$border-gold;
   }
 }
 
 @media (min-width: variables.$md-breakpoint) {
-  main {
+  .replay-workspace {
     padding-left: variables.$left-drawer;
   }
 }
 
 @media (min-width: variables.$lg-breakpoint) {
-  main {
+  .replay-workspace {
     padding-right: variables.$right-drawer;
   }
 }

@@ -1,9 +1,10 @@
 import { useContext } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { LocaleProvider } from "../i18n";
 import { StateProvider, store } from "../store";
 import { makeGameState } from "../test/fixtures";
 import {
@@ -21,6 +22,8 @@ vi.mock("../utils/apiClient", () => ({
   getState: vi.fn(),
   getReview: vi.fn(),
   getPositionLines: vi.fn(),
+  getTimeline: vi.fn().mockResolvedValue(null),
+  branchGame: vi.fn().mockResolvedValue({ game_id: "fork-1", state_index: 0 }),
   startSearch: vi.fn(),
   getSearch: vi.fn(),
   stopSearch: vi.fn(),
@@ -48,14 +51,16 @@ function StateIndexProbe() {
 
 function renderReplayScreen() {
   return render(
-    <StateProvider>
-      <MemoryRouter initialEntries={["/replays/game-123"]}>
-        <Routes>
-          <Route path="/replays/:gameId" element={<ReplayScreen />} />
-        </Routes>
-      </MemoryRouter>
-      <StateIndexProbe />
-    </StateProvider>,
+    <LocaleProvider initialLocale="en">
+      <StateProvider>
+        <MemoryRouter initialEntries={["/replays/game-123"]}>
+          <Routes>
+            <Route path="/replays/:gameId" element={<ReplayScreen />} />
+          </Routes>
+        </MemoryRouter>
+        <StateIndexProbe />
+      </StateProvider>
+    </LocaleProvider>,
   );
 }
 
@@ -119,7 +124,7 @@ test("loads the latest replay boundary and navigates persisted states", async ()
 
   expect(await screen.findByTestId("board")).toBeInTheDocument();
   await waitFor(() => {
-    expect(screen.getByText("Move: 0 / 12")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Go to move" })).toHaveValue("0");
   });
   expect(getState).toHaveBeenCalledWith("game-123", "latest");
   expect(getState).toHaveBeenCalledWith("game-123", 0);
@@ -130,8 +135,32 @@ test("loads the latest replay boundary and navigates persisted states", async ()
   await waitFor(() => {
     expect(getState).toHaveBeenCalledWith("game-123", 1);
     expect(screen.getByTestId("state-index")).toHaveTextContent("1");
-    expect(screen.getByText("Move: 1 / 12")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Go to move" })).toHaveValue("1");
   });
+});
+
+test("a late head or earlier seek cannot replace the selected branch position", async () => {
+  type State = ReturnType<typeof makeGameState>;
+  let head!: (s: State) => void;
+  let first!: (s: State) => void;
+  const boundary = new Promise<State>((resolve) => { head = resolve; });
+  const delayed = new Promise<State>((resolve) => { first = resolve; });
+  vi.mocked(getState).mockImplementation(async (_game, index) => {
+    if (index === "latest") return boundary;
+    if (index === 1) return delayed;
+    return makeGameState({ state_index: Number(index) });
+  });
+  const user = userEvent.setup();
+  renderReplayScreen();
+  await screen.findByTestId("board");
+  await act(async () => head(makeGameState({state_index:12})));
+  expect(screen.getByTestId("state-index")).toHaveTextContent("0");
+  await user.click(screen.getByRole("button", {name:"Next Move"}));
+  expect(screen.getByRole("button", {name:/Branch from #1/})).toBeDisabled();
+  await user.click(screen.getByRole("button", {name:"Next Move"}));
+  await act(async () => first(makeGameState({state_index:1})));
+  expect(screen.getByTestId("state-index")).toHaveTextContent("2");
+  expect(screen.getByRole("button", {name:/Branch from #2/})).toBeEnabled();
 });
 
 test("names the winner from the finished Position", async () => {
@@ -144,21 +173,22 @@ test("names the winner from the finished Position", async () => {
 
   renderReplayScreen();
 
-  expect(await screen.findByText("ORANGE")).toBeInTheDocument();
+  expect(await screen.findByText(/Orange won/)).toBeInTheDocument();
 });
 
 test("shows the lines for the position on the board", async () => {
   const user = userEvent.setup();
   renderReplayScreen();
+  await user.click(await screen.findByRole("button", { name: "Lines" }));
 
   expect(
     await screen.findByText(/6 wheat · 9 wood · 5 ore/),
   ).toBeInTheDocument();
-  expect(screen.getByText(/RED to move · best 33.3%/)).toBeInTheDocument();
+  expect(screen.getByText(/Red to move · best 33.3%/)).toBeInTheDocument();
   expect(
     screen.getByText(/Listed by the hexes they touch/),
   ).toBeInTheDocument();
-  expect(screen.getByText("2 · played")).toBeInTheDocument();
+  expect(screen.getByText("#2 · played")).toBeInTheDocument();
   expect(getPositionLines).toHaveBeenCalledWith("game-123", 0);
 
   await user.click(screen.getByRole("button", { name: "Next Move" }));
@@ -210,7 +240,7 @@ test("opens a reviewed ply and sorts decisions by loss", async () => {
       "No trained model is available; using the vp-share Baseline.",
     ),
   ).toBeInTheDocument();
-  expect(screen.getByText(/saved first look/)).toBeInTheDocument();
+  expect(screen.getByText(/jump directly/)).toBeInTheDocument();
   expect(screen.queryByText(/search budget/i)).not.toBeInTheDocument();
 
   await user.click(blunder);
@@ -254,6 +284,7 @@ test("search keeps digging on every position until the position changes", async 
   });
 
   renderReplayScreen();
+  await user.click(await screen.findByRole("button", { name: "Lines" }));
   expect(
     await screen.findByText(/6 wheat · 9 wood · 5 ore/),
   ).toBeInTheDocument();

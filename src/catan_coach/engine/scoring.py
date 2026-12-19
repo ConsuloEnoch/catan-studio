@@ -28,7 +28,7 @@ from catan_coach.domain.position import Action
 from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.engine.features import feature_vector
 from catan_coach.engine.position import EnginePosition, _copy_without_sharing_rng, action_label
-from catan_coach.engine.trades import domestic_offers
+from catan_coach.engine.trades import listed_actions
 
 
 def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
@@ -37,7 +37,7 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
     win_probabilities = {row.action.label: row.win_probability for row in base.ranked}
     reasons = {row.action.label: row.reasons for row in base.ranked}
     color = game.state.current_color()
-    offers = domestic_offers(game)
+    offers = [a for a in listed_actions(game) if a.action_type == ActionType.OFFER_TRADE]
     if offers:
         matrix = np.vstack(
             [
@@ -69,7 +69,11 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
                 )
                 for label, probability in win_probabilities.items()
             ),
-            key=lambda row: (-row.win_probability, row.action.label),
+            key=lambda row: (
+                -row.win_probability,
+                row.action.label.startswith("ACCEPT_TRADE"),
+                row.action.label,
+            ),
         )
     )
     return Analysis(seat=base.seat, ranked=tuple(ranked))
@@ -104,19 +108,13 @@ def _score_reply(
             reject_label = label
     if accept_label is None or reject_label is None or game.state.current_trade is None:
         return
-    current = win_probabilities[reject_label]
     proposer = game.state.colors[game.state.current_turn_index]
     trade = game.state.current_trade
     resolved, explanation = _evaluation(
         _with_exchange(game, proposer, trade[:5], color, trade[5:10]), model, color
     )
     reasons[accept_label] = explanation
-    if resolved > current:
-        win_probabilities[accept_label] = resolved
-        return
-    # A tie is not an improvement. Keep reject strictly ahead of accept.
-    win_probabilities[accept_label] = min(win_probabilities[accept_label], current)
-    win_probabilities[reject_label] = win_probabilities[accept_label] + 1e-9
+    win_probabilities[accept_label] = resolved
 
 
 def _probability(game: Game, model: WinProbabilityModel, color: Color) -> float:

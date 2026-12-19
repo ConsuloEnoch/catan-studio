@@ -1,77 +1,77 @@
 @use "../variables.scss";
 
-.MuiToolbar-root {
-  background: variables.$black;
-}
-
-h6.MuiTypography-h6 {
-  font-family: "Bungee Inline", sans-serif;
-}
-
-@media (min-width: 600px) {
-  #root .snackbar-container {
-    display: none;
-  }
-}
-
-// For Snackbar
-#root .snackbar-container {
-  z-index: 1200;
-  left: 50% !important;
-  bottom: 0px;
-  transform: translateX(-50%);
-  max-width: variables.$sm-breakpoint;
-  width: 100%;
-  .MuiCollapse-container {
-    padding: 0 10px;
-    width: 100%;
-    .MuiCollapse-wrapper {
-      margin-top: 10px;
-      margin-bottom: 10px;
-      height: 60px;
-      padding: 0;
-
-      > div > div {
-        height: 100%;
-
-        > div {
-          height: 100%;
-        }
-      }
-    }
-  }
-}
-
-main {
-  .logo {
-    margin: 4px 16px 0;
-    font-size: 1.15rem;
-    text-align: center;
-  }
-
-  background: variables.$black;
-  color: white;
+.studio-loading {
   height: 100%;
   display: flex;
+  justify-content: center;
+  align-items: center;
+  background: variables.$bg-abyss;
+}
+
+#root .snackbar-container {
+  z-index: 1230;
+  left: 50% !important;
+  top: 66px !important;
+  bottom: auto !important;
+  transform: translateX(-50%);
+  max-width: 480px;
+  width: auto;
+  pointer-events: none;
+
+  .notistack-Snackbar {
+    pointer-events: auto;
+  }
+
+  .notistack-MuiContent {
+    background: rgba(14, 24, 35, 0.94);
+    color: variables.$text-primary;
+    border: 1px solid rgba(224, 179, 84, 0.32);
+    border-radius: 999px;
+    padding: 4px 12px 4px 16px;
+    font-size: 0.78rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.game-screen {
+  height: 100dvh;
+  display: flex;
   flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 50% 42%,
+      rgba(26, 52, 77, 0.45) 0%,
+      rgba(10, 17, 24, 0.96) 72%
+    ),
+    variables.$bg-abyss;
+  color: variables.$text-primary;
+}
 
-  .loader {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
+.game-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
 
-  .board-container,
-  .loader {
-    height: 100%;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-  }
+.board-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
 }
 
 .board-container {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
   .react-transform-wrapper {
     height: 100%;
     width: 100%;
@@ -91,24 +91,27 @@ main {
     opacity: 0;
     height: 100%;
     width: 100%;
+    transition: opacity 220ms ease;
   }
   .board.show {
     opacity: 1;
   }
 }
 
-// Medium screens - Left drawer permanent
+.live-trend-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 @media (min-width: variables.$md-breakpoint) {
-  main {
+  .game-screen .game-workspace {
     padding-left: variables.$left-drawer;
-    .board-container {
-      margin-right: 0;
-    }
   }
 }
 
 @media (min-width: variables.$lg-breakpoint) {
-  main .board-container {
-    margin-left: 0;
+  .game-screen.has-right-drawer .game-workspace {
+    padding-right: variables.$right-drawer;
   }
 }

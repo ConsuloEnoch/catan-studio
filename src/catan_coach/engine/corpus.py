@@ -204,7 +204,7 @@ def _read_manifest(root: Path) -> CorpusManifest | None:
 def _write_manifest(root: Path, manifest: CorpusManifest) -> None:
     dest = root / MANIFEST_NAME
     temporary = dest.with_name(f"{dest.name}.tmp")
-    temporary.write_text(manifest.to_json(), encoding="utf-8")
+    temporary.write_text(manifest.to_json(), encoding="utf-8", newline="\n")
     temporary.replace(dest)
 
 
@@ -291,7 +291,7 @@ def _git_text(args: list[str]) -> str | None:
             ["git", *args],
             check=False,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
         )
     except OSError:
         return None

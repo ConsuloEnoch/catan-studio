@@ -384,7 +384,9 @@ def install_candidate(
     A failed candidate stays where it was written. The installed file is left
     untouched, including when the two paths are the same.
     """
-    if candidate.resolve() == installed.resolve():
+    from catan_coach.models.gbdt import model_files_overlap
+
+    if model_files_overlap(candidate, installed):
         raise ValueError("refusing to replace the installed model with itself")
     if not clears_adoption(comparison):
         return False

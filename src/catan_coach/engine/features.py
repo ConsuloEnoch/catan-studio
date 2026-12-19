@@ -25,6 +25,7 @@ from catanatron.features import (
     reachability_features,
 )
 from catanatron.models.player import SimplePlayer
+from catanatron.state_functions import get_visible_victory_points
 
 from catan_coach.domain.prediction import FeatureMatrix
 
@@ -88,7 +89,21 @@ def phase_indices(num_players: int) -> tuple[int, ...]:
     return indices_of(_phase_names(num_players), num_players)
 
 
+def uses_standard_layout(game: Game) -> bool:
+    """The bundled columns describe the 19 land tiles of BASE and TOURNAMENT."""
+    return len(game.state.board.map.land_tiles) == 19
+
+
 def feature_vector(game: Game, color: Color) -> np.ndarray:
+    if not uses_standard_layout(game):
+        # MINI has no ports and cannot use either the standard port extractor
+        # or standard board column offsets. Its only model uses public points.
+        colors = game.state.colors
+        seat = colors.index(color)
+        return np.array(
+            [get_visible_victory_points(game.state, c) for c in colors[seat:] + colors[:seat]],
+            dtype=np.float64,
+        )
     base = np.asarray(create_sample_vector(game, color), dtype=np.float64)
     public = np.asarray(_public_values(game, color), dtype=np.float64)
     return np.concatenate((base, public))

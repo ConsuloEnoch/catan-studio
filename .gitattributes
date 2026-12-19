@@ -1,0 +1,7 @@
+# Published model and experiment hashes are defined over LF bytes.
+/model.txt text eol=lf
+/model.calibration.json text eol=lf
+/.scratch/strategy-lab/plans/*.json text eol=lf
+/docs/experiments/*/*.json text eol=lf
+/docs/experiments/*/*.txt text eol=lf
+/docs/experiments/*/report.md text eol=lf

@@ -206,3 +206,66 @@ def test_an_offer_explanation_uses_the_resolved_hand() -> None:
     )
 
     assert offer.reasons[0].label == "ore=1, wheat=2"
+
+
+@pytest.mark.parametrize(
+    ("give", "ask", "accepted", "rejected"),
+    [(0, 3, 0.04, 0.14), (3, 0, 0.14, 0.04), (1, 0, 0.04, 0.04)],
+)
+def test_reply_values_use_the_exchange_without_fabricating_a_loss(
+    give: int,
+    ask: int,
+    accepted: float,
+    rejected: float,
+) -> None:
+    from catanatron.models.enums import Action
+
+    game = _game()
+    proposer = game.state.current_color()
+    hand = [int(i == give) for i in range(5)]
+    payment = [int(i == ask) for i in range(5)]
+    _main_turn(game, proposer, hand, vp=2, city=False)
+    for color in game.state.colors:
+        if color != proposer:
+            key = player_key(game.state, color)
+            game.state.player_state[f"{key}_ACTUAL_VICTORY_POINTS"] = 2
+            player_freqdeck_add(game.state, color, payment)
+    game.execute(Action(proposer, ActionType.OFFER_TRADE, tuple(hand + payment)))
+    rows = rank_resolved(game, _Need()).ranked
+    by_kind = {row.action.label.split()[0]: row for row in rows}
+    assert by_kind["ACCEPT_TRADE"].win_probability == pytest.approx(accepted)
+    assert by_kind["ACCEPT_TRADE"].reasons[0].label == f"ore=0, wheat={hand[3]}"
+    assert by_kind["REJECT_TRADE"].win_probability == pytest.approx(rejected)
+    assert rows[1].loss == pytest.approx(abs(accepted - rejected), abs=1e-14)
+    if accepted == rejected:
+        assert rows[0].action.label.startswith("REJECT_TRADE")
+
+
+@pytest.mark.parametrize("key", ["COACH_MODEL", "COACH_SEARCH"])
+def test_studio_bots_consider_offers_when_upstream_only_lists_end_turn(
+    key: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from catanatron.registry import REGISTRY
+
+    from catan_coach.engine.bot_registry import register_coach_bots
+
+    register_coach_bots()
+    game = _game()
+    actor = game.state.current_color()
+    _main_turn(game, actor, [0, 0, 0, 1, 0], vp=6, city=False)
+    assert [a.action_type for a in game.playable_actions] == [ActionType.END_TURN]
+    assert domestic_offers(game)
+    monkeypatch.setattr(
+        "catan_coach.engine.bot_registry.model_for_game", lambda *_: (_Need(), False)
+    )
+    player = REGISTRY.build({"key": key, "params": {}}, actor)
+    calls = []
+    original = WinProbabilityPlayer.decide
+
+    def record(self: WinProbabilityPlayer, game: Game, actions: list[object]) -> object:
+        calls.append(len(EnginePosition(game).legal_actions()))
+        return original(self, game, actions)
+
+    monkeypatch.setattr(WinProbabilityPlayer, "decide", record)
+    player.decide(game, game.playable_actions)
+    assert calls == [1 + len(domestic_offers(game))]

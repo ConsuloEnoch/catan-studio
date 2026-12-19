@@ -1,6 +1,8 @@
+from functools import partial
 from pathlib import Path
 
 import pytest
+from catanatron.game import Game
 
 from catan_coach.engine.web import create_local_app
 
@@ -123,7 +125,9 @@ def test_local_game_rejects_an_unsupported_mode(tmp_path: Path) -> None:
 @pytest.mark.engine
 def test_reduced_target_human_vs_bots_game_completes_and_is_durable(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr("catanatron.web.api.Game", partial(Game, seed=3))
     app = create_local_app(
         database_path=tmp_path / "games.sqlite",
         web_root=tmp_path,
@@ -132,7 +136,7 @@ def test_reduced_target_human_vs_bots_game_completes_and_is_durable(
     client = app.test_client()
     game_id = client.post(
         "/api/games",
-        json={"players": ["HUMAN", "R", "R"], "vps_to_win": 3},
+        json={"players": ["HUMAN", "R", "R"], "map_template": "TOURNAMENT", "vps_to_win": 3},
     ).get_json()["game_id"]
 
     for _ in range(1_000):
@@ -143,7 +147,7 @@ def test_reduced_target_human_vs_bots_game_completes_and_is_durable(
         if state["current_color"] not in state["bot_colors"]:
             action = state["current_playable_actions"][0]
         advanced = client.post(
-            f"/api/games/{game_id}/actions",
+            f"/api/games/{game_id}/actions?state_index={state['state_index']}",
             json=action,
         ).get_json()
         persisted = client.get(f"/api/games/{game_id}/states/latest").get_json()
@@ -206,7 +210,10 @@ def test_live_analysis_uses_a_labelled_fallback_without_changing_the_game(
 
 
 @pytest.mark.engine
-def test_live_analysis_rejects_a_finished_game(tmp_path: Path) -> None:
+def test_live_analysis_rejects_a_finished_game(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("catanatron.web.api.Game", partial(Game, seed=3))
     app = create_local_app(
         database_path=tmp_path / "games.sqlite",
         web_root=tmp_path,
@@ -216,7 +223,7 @@ def test_live_analysis_rejects_a_finished_game(tmp_path: Path) -> None:
     client = app.test_client()
     game_id = client.post(
         "/api/games",
-        json={"players": ["HUMAN", "R", "R"], "vps_to_win": 3},
+        json={"players": ["HUMAN", "R", "R"], "map_template": "TOURNAMENT", "vps_to_win": 3},
     ).get_json()["game_id"]
 
     for _ in range(1_000):
@@ -226,7 +233,7 @@ def test_live_analysis_rejects_a_finished_game(tmp_path: Path) -> None:
         action = None
         if state["current_color"] not in state["bot_colors"]:
             action = state["current_playable_actions"][0]
-        client.post(f"/api/games/{game_id}/actions", json=action)
+        client.post(f"/api/games/{game_id}/actions?state_index={state['state_index']}", json=action)
     else:
         pytest.fail("Reduced-target game did not finish")
 
@@ -261,7 +268,8 @@ def test_replay_position_lists_opening_lines_and_the_played_action(tmp_path: Pat
     assert "Listed by the hexes they touch." in payload["notice"]
     assert client.get(f"/api/games/{game_id}/states/99/analysis").status_code == 404
 
-    advanced = client.post(f"/api/games/{game_id}/actions", json=played).get_json()
+    choice = None if opening["current_color"] in opening["bot_colors"] else played
+    advanced = client.post(f"/api/games/{game_id}/actions?state_index=0", json=choice).get_json()
     record = advanced["action_records"][-1][0]
     after = client.get(f"/api/games/{game_id}/states/0/analysis").get_json()
     assert after["played"] == f"{record[1]} {record[2]}"
@@ -321,11 +329,11 @@ def test_blunder_report_resumes_across_batches_without_changing_the_game(
             if len(state["current_playable_actions"]) > 1:
                 human_plies.append(state["state_index"])
             client.post(
-                f"/api/games/{game_id}/actions",
+                f"/api/games/{game_id}/actions?state_index={state['state_index']}",
                 json=state["current_playable_actions"][0],
             )
         else:
-            client.post(f"/api/games/{game_id}/actions")
+            client.post(f"/api/games/{game_id}/actions?state_index={state['state_index']}")
     else:
         pytest.fail("Game did not reach two human choices")
 
@@ -403,7 +411,7 @@ def test_a_refused_trade_is_still_offered_to_every_other_bot(tmp_path: Path) -> 
         upsert_game_state(game)
 
     offered = client.post(
-        f"/api/games/{game_id}/actions",
+        f"/api/games/{game_id}/actions?state_index=0",
         json=[human.value, "OFFER_TRADE", [1, 0, 0, 0, 0, 0, 0, 1, 0, 0]],
     )
     assert offered.status_code == 200
@@ -412,7 +420,7 @@ def test_a_refused_trade_is_still_offered_to_every_other_bot(tmp_path: Path) -> 
         state_view = client.get(f"/api/games/{game_id}/states/latest").get_json()
         assert state_view["current_color"] in {color.value for color in others}
         assert state_view["current_prompt"] == "DECIDE_TRADE"
-        reply = client.post(f"/api/games/{game_id}/actions")
+        reply = client.post(f"/api/games/{game_id}/actions?state_index={state_view['state_index']}")
         assert reply.status_code == 200, reply.get_data(as_text=True)
 
     settled = client.get(f"/api/games/{game_id}/states/latest").get_json()

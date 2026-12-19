@@ -1,3 +1,11 @@
+import {
+  colorName,
+  formatPercent,
+  readableActionText,
+  translateNotice,
+  translatePositionSummary,
+  useLocale,
+} from "../i18n";
 import type {
   PositionLines as PositionLinesReport,
   SearchSnapshot,
@@ -7,10 +15,6 @@ import SearchStatus from "./SearchStatus";
 
 import "./coach.scss";
 import "./PositionLines.scss";
-
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
-}
 
 export default function PositionLines({
   lines,
@@ -27,6 +31,9 @@ export default function PositionLines({
   onResume?: () => void;
   onHoverAction?: (action: string | null) => void;
 }) {
+  const { locale, isZh } = useLocale();
+  const notice = translateNotice(lines?.notice ?? null, locale);
+
   return (
     <section
       className={
@@ -34,48 +41,83 @@ export default function PositionLines({
           ? "position-lines is-search"
           : "position-lines is-immediate"
       }
-      aria-label="Position lines"
+      aria-label={isZh ? "当前局面候选动作" : "Position lines"}
     >
       <header className="panel-heading">
-        <h3>This position</h3>
-        <p>Hover a move to find it on the board.</p>
+        <h3>{isZh ? "当前局面分析" : "This position"}</h3>
+        <p>
+          {isZh
+            ? "悬停候选走法即可在棋盘上高亮定位。"
+            : "Hover a move to find it on the board."}
+        </p>
       </header>
       {snapshot && (
         <SearchStatus snapshot={snapshot} onStop={onStop} onResume={onResume} />
       )}
       {error && <p className="panel-error">{error}</p>}
-      {!lines && !error && <p>Reading this position…</p>}
-      {lines && lines.lines.length === 0 && <p>No legal move.</p>}
+      {!lines && !error && (
+        <p className="analysis-meta">
+          {isZh ? "正在读取该局面…" : "Reading this position…"}
+        </p>
+      )}
+      {lines && lines.lines.length === 0 && (
+        <p className="analysis-meta">
+          {isZh ? "无合法动作。" : "No legal move."}
+        </p>
+      )}
       {lines && lines.lines.length > 0 && (
         <>
-          <p className="position-meta">
-            {`${lines.seat} to move · best ${formatPercent(lines.win_probability ?? 0)}`}
+          <p className="position-meta tabular-nums">
+            {isZh
+              ? `${colorName(lines.seat, "zh")}行动 · 最佳 ${formatPercent(lines.win_probability ?? 0)}`
+              : `${colorName(lines.seat, "en")} to move · best ${formatPercent(lines.win_probability ?? 0)}`}
           </p>
-          {lines.notice && <p className="position-notice">{lines.notice}</p>}
-          {lines.forced && <p>This move is the only legal one.</p>}
+          {notice && <p className="position-notice">{notice}</p>}
+          {lines.forced && (
+            <p className="analysis-meta">
+              {isZh ? "当前仅有唯一合法动作。" : "This move is the only legal one."}
+            </p>
+          )}
           <ol>
             {lines.lines.map((line, index) => {
               const played = line.action === lines.played;
               const rank = index < 5 ? index + 1 : null;
+              const summaryText = translatePositionSummary(
+                line.summary,
+                locale,
+              );
               return (
                 <li
                   key={line.action}
-                  className={played ? "move-card is-played" : "move-card"}
+                  className={`move-card ${played ? "is-played" : ""} ${
+                    index === 0 ? "is-top" : ""
+                  }`}
                   onMouseEnter={() => onHoverAction?.(line.action)}
                   onMouseLeave={() => onHoverAction?.(null)}
                 >
                   <div className="move-card-top">
                     <span className="position-rank">
-                      {rank ?? "Played"}
-                      {played && rank !== null ? " · played" : ""}
+                      {rank !== null
+                        ? `#${rank}`
+                        : isZh
+                          ? "实战"
+                          : "Played"}
+                      {played && rank !== null
+                        ? isZh
+                          ? " · 实战选择"
+                          : " · played"
+                        : ""}
                     </span>
                     <span className="position-probability">
                       {formatPercent(line.win_probability)}
                     </span>
                   </div>
-                  <span className="move-summary">
-                    {line.summary || line.action}
+                  <span className="move-action">
+                    {readableActionText(line.action, locale)}
                   </span>
+                  {summaryText && summaryText !== line.action && (
+                    <span className="move-summary">{summaryText}</span>
+                  )}
                   <span
                     className="chance"
                     aria-hidden="true"
@@ -83,9 +125,11 @@ export default function PositionLines({
                       ["--chance" as string]: `${Math.max(4, line.win_probability * 100)}%`,
                     }}
                   />
-                  {line.loss > 0 && (
-                    <span className="move-loss">
-                      {`${(line.loss * 100).toFixed(1)} points behind the best`}
+                  {line.loss > 0.0005 && (
+                    <span className="move-loss tabular-nums">
+                      {isZh
+                        ? `落后最佳 ${(line.loss * 100).toFixed(1)}%`
+                        : `${(line.loss * 100).toFixed(1)} points behind best`}
                     </span>
                   )}
                   <ReasonList reasons={line.reasons} />

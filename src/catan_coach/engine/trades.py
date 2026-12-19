@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from catanatron.game import Game
+from catanatron.game import Game, is_valid_action
 from catanatron.models.decks import (
     CITY_COST_FREQDECK,
     DEVELOPMENT_CARD_COST_FREQDECK,
@@ -33,6 +33,17 @@ _TARGETS: tuple[tuple[str, list[int]], ...] = (
     ("road", list(ROAD_COST_FREQDECK)),
     ("development", list(DEVELOPMENT_CARD_COST_FREQDECK)),
 )
+
+
+def with_recorded_offer(game: Game, recorded: Action | None) -> Game:
+    """Include the human's actual offer even outside the policy's bounded shortlist."""
+    if recorded is None or recorded.action_type != ActionType.OFFER_TRADE:
+        return game
+    if not is_valid_action(game.playable_actions, game.state, recorded):
+        raise ValueError("invalid recorded trade")
+    clone = game.copy()
+    clone.playable_actions = [*game.playable_actions, recorded]
+    return clone
 
 
 def listed_actions(game: Game) -> list[Action]:

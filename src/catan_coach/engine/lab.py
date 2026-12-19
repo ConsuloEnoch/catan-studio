@@ -104,9 +104,13 @@ def load_config(path: Path) -> ExperimentConfig:
 
 
 def source_provenance(allow_dirty: bool) -> SourceProvenance:
-    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    status = subprocess.check_output(["git", "status", "--porcelain"], cwd=root, text=True)
+    root = Path(
+        subprocess.check_output(["git", "rev-parse", "--show-toplevel"], encoding="utf-8").strip()
+    )
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=root, encoding="utf-8"
+    ).strip()
+    status = subprocess.check_output(["git", "status", "--porcelain"], cwd=root, encoding="utf-8")
     dirty = bool(status.strip())
     if dirty and not allow_dirty:
         raise DirtyWorktree("refusing a dirty source tree; pass --allow-dirty to record it")
@@ -320,7 +324,7 @@ def _dirty_hash(root: Path) -> str:
 def _atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(text, encoding="utf-8")
+    temporary.write_text(text, encoding="utf-8", newline="\n")
     os.replace(temporary, path)
 
 
