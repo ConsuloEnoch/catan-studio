@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 
 import { RESOURCE_COLORS, resourceName, useLocale } from "../i18n";
+import CardArt from "./CardArt";
 import type { ResourceCard } from "../utils/api.types";
 import { RESOURCE_ORDER } from "../utils/resources";
 
@@ -69,7 +70,7 @@ export default function ResourceSelector({
         fontWeight: 700,
       }}
     >
-      {resourceName(resource, locale)}
+      <CardArt face={resource} /> {resourceName(resource, locale)}
     </span>
   );
 

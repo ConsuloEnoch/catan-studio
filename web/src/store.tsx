@@ -73,11 +73,11 @@ const StateProvider = ({ children }: { children: React.ReactNode }) => {
             isBuildingRoad: false,
             isBuildingSettlement: false,
             isBuildingCity: false,
-            isRoadBuilding:
-              state.isRoadBuilding && state.freeRoadsAvailable > 0,
-            freeRoadsAvailable: state.isRoadBuilding
-              ? state.freeRoadsAvailable - 1
-              : 0,
+            // Rejoining halfway through Road Building must restore the free placements.
+            isRoadBuilding: action.data.is_road_building ??
+              (state.isRoadBuilding && state.freeRoadsAvailable > 0),
+            freeRoadsAvailable: action.data.free_roads_available ??
+              (state.isRoadBuilding ? state.freeRoadsAvailable - 1 : 0),
             isPlayingMonopoly: false,
             isPlayingYearOfPlenty: false,
             isMovingRobber: false,

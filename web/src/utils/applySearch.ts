@@ -5,7 +5,9 @@ export function applySearch(
   snapshot: SearchSnapshot,
 ): PositionLines {
   const known = new Map(lines.lines.map((line) => [line.action, line]));
-  const top = snapshot.lines.slice(0, 5);
+  const top = snapshot.lines.filter(
+    (line, i) => i < 5 || line.winning_line?.length,
+  );
   if (
     lines.played &&
     !top.some((line) => line.action === lines.played) &&
@@ -18,6 +20,9 @@ export function applySearch(
   }
   return {
     ...lines,
+    strategy: snapshot.strategy ?? lines.strategy,
+    version: snapshot.version ?? lines.version,
+    private_turn: snapshot.private_turn || lines.private_turn,
     seat: snapshot.seat,
     model: snapshot.model,
     fallback: snapshot.fallback,
@@ -32,7 +37,8 @@ export function applySearch(
         summary: previous?.summary || line.summary || line.action,
         win_probability: line.win_probability,
         loss: line.loss,
-        reasons: previous?.reasons ?? line.reasons,
+        winning_line: line.winning_line ?? previous?.winning_line,
+        reasons: line.reasons,
       };
     }),
   };

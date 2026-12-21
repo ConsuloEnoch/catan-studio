@@ -7,7 +7,8 @@ import Hidden from "./Hidden";
 import PlayerStateBox from "./PlayerStateBox";
 import PlayModeToggle from "./PlayModeToggle";
 import TimingSettings from "./TimingSettings";
-import { actionRecordText, useLocale } from "../i18n";
+import { actionRecordText, botMeta, colorName, useLocale } from "../i18n";
+import type { Room } from "../utils/rooms";
 import { store } from "../store";
 import ACTIONS from "../actions";
 import { getHumanColor, playerKey } from "../utils/stateUtils";
@@ -22,6 +23,7 @@ import "./LeftDrawer.scss";
 
 function DrawerContent({
   gameState,
+  bots,
   winData,
   hideWinRate = false,
   playMode,
@@ -30,6 +32,7 @@ function DrawerContent({
   onPresentationDelay,
 }: {
   gameState: GameState;
+  bots?: Room["bots"];
   winData?: WinProbabilitiesResponse | null;
   hideWinRate?: boolean;
   playMode?: PlayMode;
@@ -62,13 +65,20 @@ function DrawerContent({
       <div className="players-stack">
         {gameState.colors.map((color) => {
           const key = playerKey(gameState, color);
+          const bot = bots?.[color];
+          const name = bot
+            ? [colorName(color, locale),botMeta(bot.key, "AI", locale).tier,bot.params.gnn ? "GNN-S" : null]
+                .filter(Boolean).join(" · ")
+            : gameState.player_names?.[color];
           return (
             <React.Fragment key={color}>
               <PlayerStateBox
                 playerState={gameState.player_state}
                 playerKey={key}
                 color={color}
-                isCurrent={gameState.current_color === color}
+                name={name}
+                finalScore={gameState.final_scores?.[color]}
+                isCurrent={!gameState.winning_color && gameState.current_color === color}
                 isHuman={humanColor === color}
                 winProbability={winData?.win_probabilities[color]}
                 winDelta={winData?.deltas[color]}
@@ -106,6 +116,7 @@ function DrawerContent({
 }
 
 export default function LeftDrawer({
+  bots,
   winData,
   hideWinRate = false,
   playMode,
@@ -113,6 +124,7 @@ export default function LeftDrawer({
   presentationDelay,
   onPresentationDelay,
 }: {
+  bots?: Room["bots"];
   winData?: WinProbabilitiesResponse | null;
   hideWinRate?: boolean;
   playMode?: PlayMode;
@@ -151,10 +163,12 @@ export default function LeftDrawer({
           onOpen={openLeftDrawer}
           disableBackdropTransition={!iOS}
           disableDiscovery={iOS}
+          ModalProps={{ keepMounted: false }}
           onKeyDown={closeLeftDrawer}
         >
           <DrawerContent
             gameState={state.gameState}
+            bots={bots}
             winData={winData}
             hideWinRate={hideWinRate}
             playMode={playMode}
@@ -165,12 +179,13 @@ export default function LeftDrawer({
         </SwipeableDrawer>
       </Hidden>
       <Hidden
-        breakpoint={{ size: "sm", direction: "down" }}
-        implementation="css"
+        breakpoint={{ size: "md", direction: "down" }}
+        implementation="js"
       >
         <Drawer className="left-drawer" anchor="left" variant="permanent" open>
           <DrawerContent
             gameState={state.gameState}
+            bots={bots}
             winData={winData}
             hideWinRate={hideWinRate}
             playMode={playMode}

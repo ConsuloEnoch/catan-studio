@@ -420,6 +420,7 @@ export function translateNotice(
   if (locale === "en") {
     return notice;
   }
+  if (notice === "Archived") return "原模型暂不可用，正在显示已保存的历史报告。";
   let translated = notice;
   translated = translated.replace(
     "Bundled LightGBM model expects 4 players; using the vp-share Baseline.",
@@ -432,6 +433,10 @@ export function translateNotice(
   translated = translated.replace(
     "These Actions tie on Win Probability. Listed by the hexes they touch.",
     "当前这些动作的单步模型胜率接近持平，已按相邻地块点数与多样性辅助排序。",
+  );
+  translated = translated.replace(
+    "Initial settlements are ranked by board pips, resource diversity, and port synergy.",
+    "开局放村已按点数、资源覆盖与港口协同排序（模型开局估值仅供参考）。",
   );
   return translated;
 }
@@ -577,6 +582,10 @@ export function readableActionText(action: string, locale: Locale): string {
       : `Confirm trade with ${partner}`.trim();
   }
   if (action.startsWith("DISCARD_RESOURCE")) {
+    const token = action.split(" ")[1];
+    if (token && Object.prototype.hasOwnProperty.call(RESOURCE_COLORS, token)) {
+      return isZh ? `弃 1 张${resourceName(token,locale)}` : `Discard 1 ${resourceName(token,locale)}`;
+    }
     return isZh ? "弃牌" : "Discard resource";
   }
   return action;
@@ -590,10 +599,11 @@ export function actionRecordText(
   const isZh = locale === "zh";
   const action = actionRecord[0];
   const color = action[0];
-  const isBot = gameState.bot_colors.includes(color);
-  const actor = isZh
-    ? `${colorName(color, "zh")}${isBot ? "" : "（你）"}`
-    : `${colorName(color, "en")}${isBot ? "" : " (You)"}`;
+  const mine = gameState.viewer_color
+    ? color === gameState.viewer_color
+    : !gameState.bot_colors.includes(color);
+  const actor = (gameState.player_names?.[color] ?? colorName(color, locale))
+    + (mine ? (isZh ? "（你）" : " (You)") : "");
 
   switch (action[1]) {
     case "ROLL": {
@@ -604,7 +614,7 @@ export function actionRecordText(
         : `${actor} rolled ${total} (${dice[0]}+${dice[1]})`;
     }
     case "DISCARD_RESOURCE": {
-      if (actionRecord[1] == null) {
+      if (!mine || actionRecord[1] == null) {
         return isZh ? `${actor} 弃置了 1 张资源卡` : `${actor} discarded a resource`;
       }
       const res = resourceName(actionRecord[1] as ResourceCard, locale);
@@ -693,7 +703,7 @@ export function actionRecordText(
         // Ignore coordinate lookup miss in partial fixtures.
       }
       const stolenCard =
-        typeof actionRecord[1] === "string" ? actionRecord[1] : null;
+        mine && typeof actionRecord[1] === "string" ? actionRecord[1] : null;
       const stolen = stolenCard
         ? isZh
           ? `（抢走 ${resourceName(stolenCard, "zh")}）`

@@ -2,6 +2,7 @@ import cn from "classnames";
 import Tooltip from "@mui/material/Tooltip";
 
 import {
+  colorName,
   formatPercent,
   portLabel,
   resourceName,
@@ -20,14 +21,22 @@ import type {
   OpeningNodeScore,
 } from "../utils/api.types";
 
-type BuildingProps<T = Color | null> = {
-  color: T;
-  building: T extends Color ? Building : null;
+type BuildingProps = {
+  color: Color;
+  building: Building | null;
 };
 
 function Building({ building, color }: BuildingProps) {
+  const { isZh, locale } = useLocale();
   const type = building === "CITY" ? "city" : "settlement";
-  return <div className={cn(color, type)}></div>;
+  const label = isZh ? (building === "CITY" ? "城市" : "村庄") : type;
+  return (
+    <div
+      className={cn(color, type)}
+      role="img"
+      aria-label={`${colorName(color, locale)} ${label}`}
+    />
+  );
 }
 
 function heatColor(percentile: number): string {
@@ -56,6 +65,8 @@ type NodeProps = {
   building: Building | null;
   color: Color | null;
   flashing: boolean;
+  playable?: boolean;
+  landed?: boolean;
   spotlight?: boolean;
   heatScore?: OpeningNodeScore;
   heatPercentile?: number;
@@ -72,6 +83,8 @@ export default function Node({
   building,
   color,
   flashing,
+  playable,
+  landed,
   spotlight = false,
   heatScore,
   heatPercentile = 0.5,
@@ -93,9 +106,26 @@ export default function Node({
   const nodeEl = (
     <div
       className={cn("node", {
+        "fresh-build": landed,
+        "build-target": playable,
         "has-heatmap": Boolean(heatScore && !color),
         "is-top3": isTop3 && !color,
       })}
+      role={playable ? "button" : undefined}
+      tabIndex={playable ? 0 : undefined}
+      aria-label={
+        playable ? (isZh ? `建造点 ${id}` : `Build site ${id}`) : undefined
+      }
+      onKeyDown={
+        playable
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                event.currentTarget.click();
+              }
+            }
+          : undefined
+      }
       style={{
         width: size * 0.5,
         height: size * 0.5,
@@ -104,13 +134,18 @@ export default function Node({
         transform: `translateY(-50%) translateX(-50%)`,
       }}
       onClick={onClick}
-      onMouseEnter={heatScore && id !== undefined ? () => onHover?.(id) : undefined}
+      onMouseEnter={
+        heatScore && id !== undefined ? () => onHover?.(id) : undefined
+      }
       onMouseLeave={heatScore ? () => onHover?.(null) : undefined}
     >
-      {color && <Building building={building} color={color} />}
+      {color && <Building key={building} building={building} color={color} />}
       {!color && heatScore && (
         <div
-          className={cn("heat-ring", { "is-spotlight": spotlight, "is-top": isTop3 })}
+          className={cn("heat-ring", {
+            "is-spotlight": spotlight,
+            "is-top": isTop3,
+          })}
           style={{
             borderColor: ringColor,
             boxShadow: isTop3
@@ -118,21 +153,19 @@ export default function Node({
               : `0 0 6px ${ringColor}`,
           }}
         >
-          <span
-            className="heat-badge tabular-nums"
-            style={{
-              background: isTop3 ? ringColor : "rgba(11, 19, 28, 0.92)",
-              color: isTop3 ? "#0c141d" : ringColor,
-              borderColor: ringColor,
-            }}
-          >
-            {isTop3 ? `★${heatScore.rank} ` : ""}
-            {`${(heatScore.win_probability * 100).toFixed(0)}%`}
-          </span>
+          {isTop3 && (
+            <span
+              className="heat-badge tabular-nums"
+              style={{ background: ringColor }}
+            >
+              {heatScore.rank}
+            </span>
+          )}
         </div>
       )}
-      {flashing && !heatScore && <div className={cn("pulse", { spotlight })}></div>}
-      {spotlight && heatScore && <div className={cn("pulse spotlight")}></div>}
+      {flashing && !heatScore && (
+        <div className={cn("pulse", { spotlight })}></div>
+      )}
     </div>
   );
 
@@ -143,6 +176,8 @@ export default function Node({
   return (
     <Tooltip
       arrow
+      disableInteractive
+      describeChild
       placement="top"
       title={
         <div className="heat-tooltip">
@@ -151,6 +186,7 @@ export default function Node({
               {isZh ? `候选 #${heatScore.rank}` : `Rank #${heatScore.rank}`}
             </strong>
             <span className="tabular-nums">
+              {isZh ? "估算胜率 " : "Est. win rate "}
               {formatPercent(heatScore.win_probability)}
             </span>
           </div>
@@ -163,7 +199,9 @@ export default function Node({
           </div>
           {heatScore.resources.length > 0 && (
             <div className="heat-tooltip__meta">
-              {heatScore.resources.map((r) => resourceName(r, locale)).join(" / ")}
+              {heatScore.resources
+                .map((r) => resourceName(r, locale))
+                .join(" / ")}
             </div>
           )}
         </div>

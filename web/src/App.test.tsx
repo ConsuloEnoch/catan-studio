@@ -2,7 +2,12 @@ import { afterEach, beforeEach, test, expect, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import { createGame, deleteGame } from "./utils/apiClient";
+import {
+  createGame,
+  deleteGame,
+  getGames,
+  getPlayers,
+} from "./utils/apiClient";
 
 beforeEach(() => {
   window.localStorage.setItem("catan-studio.locale", "en");
@@ -19,6 +24,9 @@ vi.mock("./utils/apiClient", async (importOriginal) => {
   const { makeGameState } = await import("./test/fixtures");
   return {
     ...(await importOriginal<typeof import("./utils/apiClient")>()),
+    getCoach: vi
+      .fn()
+      .mockResolvedValue({ version: "v2", gnn_available: true, notice: null }),
     getPlayers: vi.fn().mockResolvedValue([
       {
         key: "HUMAN",
@@ -92,7 +100,9 @@ test("starts match with configurable bot strength via advanced params drawer", a
     () => new Promise<string>(() => undefined),
   );
   const { findAllByLabelText, findAllByRole, findByRole } = render(<App />);
-  const paramToggles = await findAllByRole("button", { name: "Advanced params" });
+  const paramToggles = await findAllByRole("button", {
+    name: "Advanced params",
+  });
   await user.click(paramToggles[0]);
 
   const [firstBotDepth] = await findAllByLabelText("depth");
@@ -121,4 +131,62 @@ test("recovers when game creation fails", async () => {
     await findByText("Could not start the game. Check the player settings."),
   ).toBeInTheDocument();
   expect(await findByRole("button", { name: "Start Match" })).toBeEnabled();
+});
+
+test("the GNN option affects only the chosen grandmaster seat", async () => {
+  vi.mocked(getPlayers).mockResolvedValueOnce([
+    {
+      key: "HUMAN",
+      name: "Human",
+      description: "",
+      source: "local",
+      is_bot: false,
+      params: [],
+    },
+    {
+      key: "COACH_SEARCH",
+      name: "Grandmaster",
+      description: "",
+      source: "local",
+      is_bot: true,
+      params: [
+        { name: "gnn", type: "bool", default: false, help: "Select GNN" },
+      ],
+    },
+  ]);
+  vi.mocked(createGame).mockImplementationOnce(
+    () => new Promise<string>(() => {}),
+  );
+  const user = userEvent.setup();
+  const { findByRole } = render(<App />);
+  const toggle = await findByRole("checkbox", { name: "Use GNN for seat 3" });
+  expect(toggle).not.toBeChecked();
+  await user.click(toggle);
+  await user.click(await findByRole("button", { name: "Start Match" }));
+  const spec = vi.mocked(createGame).mock.calls[0][0];
+  expect(spec.players.map((player) => Boolean(player.params.gnn))).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ]);
+});
+
+test("archive keeps a missing-version save readable alongside legacy and ordinary saves", async () => {
+  vi.mocked(getGames).mockResolvedValueOnce(
+    ["original", "legacy", "normal"].map((id, i) => ({
+      game_id: id,
+      players: ["HUMAN", "COACH_SEARCH"],
+      state_index: 5,
+      status: "in_progress",
+      winning_color: null,
+      version: i === 1 ? null : id,
+      version_available: i !== 0,
+    })),
+  );
+  const { findByText, getAllByText } = render(<App />);
+  expect(await findByText(/Original model unavailable/)).toBeInTheDocument();
+  expect(await findByText(/Legacy save/)).toBeInTheDocument();
+  expect(getAllByText("Continue")).toHaveLength(2);
+  expect(getAllByText("Review")).toHaveLength(3);
 });

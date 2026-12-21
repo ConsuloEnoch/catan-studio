@@ -29,81 +29,129 @@
   background: transparent;
 }
 
-// ===== Number Tokens
-.number-token,
-.port {
-  width: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.8rem;
-  font-weight: bold;
+.board-container {
+  background-color: var(--sea-color);
+  container: play-area / size;
   position: relative;
+  overflow: hidden;
+  isolation: isolate;
 }
-
-.port {
-  color: #161006;
-  text-shadow:
-    0 0 4px #fff,
-    0 0 4px #fff;
-}
-
-@media screen and (min-width: variables.$sm-breakpoint) {
-  .number-token,
-  .port {
-    font-size: 1.25rem;
-  }
-}
-
-.MuiPaper-elevation3.number-token {
-  background: #f3ecda;
-  color: #1b1710;
-  border-radius: 50%;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-  border: 2px solid rgba(112, 86, 42, 0.4);
-}
-
-.number-token.number-token-red {
-  color: #b72222 !important;
-}
-
-.MuiPaper-elevation3.robber {
-  background: linear-gradient(180deg, #4b5563 0%, #1f2937 100%);
-  border: 2px solid #e0b354;
-  color: #f4f1ea;
+.board-container::before {
+  content: "";
   position: absolute;
-  font-size: 100%;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
-}
-
-// ===== Tiles
-.tile {
-  position: absolute;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  transform: scale(1.02);
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.25));
-}
-
-// ===== Edges
-.edge {
-  position: absolute;
-  display: flex;
-  justify-content: center;
-}
-.road {
-  position: absolute;
-  border: 1.5px solid rgba(10, 17, 24, 0.85);
+  z-index: -1;
   width: 100%;
   height: 100%;
-  border-radius: 3px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  background: var(--sea-art) center / 100% 100% no-repeat;
+  pointer-events: none;
 }
-@media screen and (min-width: variables.$sm-breakpoint) {
-  .edge {
-    height: 12px;
+@container play-area (aspect-ratio < 4 / 5) {
+  .board-container::before {
+    width: 100cqh;
+    height: 100cqw;
+    transform: rotate(90deg);
   }
+}
+@container play-area (aspect-ratio > 2 / 1) {
+  .board-container::before { background-size: cover; }
+}
+
+.board {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  .edge, .node:not(.has-heatmap), .robber { pointer-events: none; }
+  .edge.build-target, .node.build-target {
+    z-index: 10;
+    pointer-events: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px #102b49;
+    }
+  }
+  .build-target::before {
+    content: "";
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+  }
+}
+@media (pointer: coarse), (max-width: 959px) {
+  .board {
+    .edge.build-target::before { min-width: 32px; min-height: 36px; }
+    .node.build-target::before { min-width: 32px; min-height: 32px; }
+    .tile { filter: none; }
+    .pulse::after, .number-token.flashing {
+      animation: none;
+      box-shadow: 0 0 0 2px #654b22, 0 0 5px #ffcf62;
+    }
+  }
+}
+.board-zoom { display:none; }
+@media (max-width: 959px), (pointer: coarse) {
+  .game-screen .board-zoom {
+    display:flex;
+    position:absolute;
+    top:6px;
+    right:8px;
+    gap:4px;
+    z-index: 11;
+    button {
+      display:grid;
+      place-items:center;
+      border-radius:10px;
+      width:38px;
+      height:38px;
+      background:rgba(12,24,37,.9);
+      color:variables.$text-secondary;
+      border:1px solid variables.$border-subtle;
+      touch-action:manipulation;
+    }
+  }
+}
+@media (max-height: 530px) {
+  .game-screen .board-zoom { flex-direction:column; }
+}
+
+// Board pieces. Player colours index the same column in every atlas.
+.board {
+  .RED { --piece-x: 0%; --piece-color: #f33129; }
+  .BLUE { --piece-x: 33.33333%; --piece-color: #167aff; }
+  .ORANGE { --piece-x: 66.66667%; --piece-color: #ff9d15; }
+  .WHITE { --piece-x: 100%; --piece-color: #fff; }
+  .settlement, .city, .robber {
+    flex: none;
+    background: var(--pieces-art) var(--piece-x, 0%) 0% / 400% 300% no-repeat;
+    filter: drop-shadow(0 1px 1px #001224) drop-shadow(0 0 1px white);
+  }
+  .settlement { width: 121%; height: 121%; }
+  .city { width: 148%; height: 148%; background-position-y: 50%; }
+  .robber { position: absolute; background-position: 0% 100%; }
+}
+
+.edge {
+  position: absolute;
+  height: calc(var(--tile-radius) * .175);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.board .road {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border: max(1px, calc(var(--tile-radius) * .018)) solid #19212e;
+  border-radius: 3px;
+  background: var(--piece-color) var(--pieces-art) 100% var(--road-y) / 400% var(--road-zoom) no-repeat;
+  background-blend-mode: multiply;
+  box-shadow: 0 0 0 1px #fff9, 0 1px 3px #0008;
 }
 
 // ===== Nodes
@@ -125,47 +173,14 @@
   }
 }
 
-.settlement {
-  width: 82%;
-  height: 82%;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
-}
-.city {
-  width: 104%;
-  height: 104%;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
-}
-.settlement,
-.city {
-  border-radius: 5px;
-  border: 2px solid rgba(10, 17, 24, 0.88);
-}
-
-.BLUE.city {
-  border: 4px solid variables.$blue;
-  background: variables.$bg-panel-solid;
-}
-.RED.city {
-  border: 4px solid variables.$red;
-  background: variables.$bg-panel-solid;
-}
-.ORANGE.city {
-  border: 4px solid variables.$orange;
-  background: variables.$bg-panel-solid;
-}
-.WHITE.city {
-  border: 4px solid variables.$white;
-  background: variables.$bg-panel-solid;
-}
-
 // ===== Opening Heatmap Overlay
 .heat-ring {
   position: relative;
   width: 86%;
   height: 86%;
   border-radius: 50%;
-  border: 2.5px solid variables.$emerald;
-  background: rgba(11, 19, 28, 0.45);
+  border: clamp(2px, calc(var(--tile-radius) * .05), 3px) solid variables.$emerald;
+  background: rgba(11, 19, 28, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,6 +188,7 @@
   transition: transform 140ms ease;
 
   &:hover,
+  .node:focus-visible &,
   &.is-spotlight {
     transform: scale(1.22);
   }
@@ -180,24 +196,20 @@
   &.is-top {
     width: 96%;
     height: 96%;
-    border-width: 3px;
+    border-width: 1px;
   }
 }
 
 .heat-badge {
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 5px;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  border: 1px solid;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  font-size: clamp(10px, calc(var(--tile-radius) * .27), 19px);
+  line-height: 1;
+  color: #08141b;
+  font-weight: 850;
 }
 
 .heat-tooltip {
@@ -263,18 +275,123 @@
   box-shadow: 0 0 18px 5px rgba(240, 202, 114, 0.85);
 }
 
-.node .pulse.spotlight,
-.edge .pulse.spotlight {
-  width: 210%;
-  height: 210%;
-}
 
 .edge .pulse {
-  width: 90%;
-  height: 90%;
+  width: 78%;
+  height: 95%;
+  &:after {
+    animation: none;
+    background: #0d2535b8;
+    border: 2px dashed #fffce1;
+    border-radius: 4px;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 1px #1c2b37, 0 1px 5px #032537;
+  }
+}
+.edge .pulse.spotlight { width: 92%; height: 125%; }
+.node .pulse:after {
+  box-sizing: border-box;
+  border: 1.5px solid #112639;
+}
+.board .node .pulse.spotlight {
+  width: 112%;
+  height: 112%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse:after { animation: none; }
 }
 
 .node .pulse {
   width: 75%;
   height: 75%;
+}
+
+// Completed moves have their own visual language, distinct from clickable dots.
+.board {
+  .fresh-build::after,
+  .tile.rolled::after,
+  .tile.blocked::after,
+  .tile.raided::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: -12%;
+    border: 2px solid variables.$gold-bright;
+    box-shadow: 0 0 10px rgba(255, 198, 79, .85);
+    border-radius: 50%;
+    animation: placement-ring 1.5s ease-out both;
+  }
+  .edge.fresh-build::after {
+    inset: -3px;
+    border-radius: 6px;
+    animation-name: road-outline;
+  }
+  .tile.rolled::after,
+  .tile.blocked::after,
+  .tile.raided::after {
+    --rim: #fff0ab;
+    clip-path: polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%,50% 0,
+      50% 4%,4% 27%,4% 73%,50% 96%,96% 73%,96% 27%,50% 4%);
+    background: var(--rim);
+    border-radius: 0;
+    border: 0;
+    inset: 1%;
+    animation: hex-light 1.7s .23s ease-out both;
+  }
+  .tile.raided::after, .tile.blocked::after { --rim: #ff725d; }
+  .tile.blocked .number-token { opacity: .55; }
+  .robber.alerted { animation: robber-alert 1.6s ease-out; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tile.rolled .number-token { animation: token-hop 1.32s .25s ease-out; }
+    .node.fresh-build .settlement, .node.fresh-build .city {
+      animation: place-piece .54s cubic-bezier(.25,.8,.36,1);
+    }
+    .edge.fresh-build .road {
+      transform-origin: left center;
+      animation: lay-road .45s ease-out;
+    }
+    .robber.moving {
+      transition: top .4s ease-in-out, left .4s ease-in-out;
+      animation: move-robber .52s ease-in-out;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fresh-build::after, .tile.rolled::after, .tile.blocked::after,
+    .tile.raided::after, .robber.alerted {
+      animation: none;
+    }
+  }
+}
+@keyframes place-piece {
+  from { transform: translateY(-60%) scale(1.55); opacity: .35; }
+  56% { transform: translateY(3%) scale(.9); }
+  78% { transform: scale(1.12); }
+}
+@keyframes placement-ring {
+  0%, 17% { transform: scale(.95); opacity: 0; }
+  27% { opacity: 1; }
+  100% { transform: scale(2); opacity: 0; }
+}
+@keyframes road-outline {
+  0%, 15% { opacity: 0; }
+  30%, 45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes lay-road {
+  from { transform: scaleX(.04); }
+  85% { transform: scaleX(1.04); }
+}
+@keyframes hex-light {
+  0%, 100% { opacity: 0; }
+  15%, 63% { opacity: 1; }
+}
+@keyframes token-hop {
+  25%, 50% { transform: translateY(-8%) scale(1.18); box-shadow: 0 0 14px 5px variables.$gold-bright; }
+}
+@keyframes move-robber {
+  45% { transform: translateY(-20%) scale(1.25); }
+}
+@keyframes robber-alert {
+  25%, 55% { box-shadow: 0 0 0 3px variables.$coral, 0 0 18px variables.$coral; }
 }

@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterator
 from pathlib import Path
 
 from catanatron import Game
 from catanatron.models.enums import Action as EngineAction
+from catanatron.models.enums import ActionType
 
-from catan_coach.domain.analysis import Analysis
+from catan_coach.domain.analysis import Analysis, Outcome
 from catan_coach.domain.position import Action, Observation, Seat
 from catan_coach.domain.prediction import WinProbabilityModel
-from catan_coach.engine.chance import execute_outcome, outcomes
+from catan_coach.engine.chance import execute_outcome, monopoly_worlds, outcomes, visible_payoff
 from catan_coach.engine.features import feature_vector
 from catan_coach.engine.trades import listed_actions
 
@@ -63,18 +65,35 @@ class EnginePosition:
 
     def weighted_observations(self, action: Action) -> tuple[tuple[float, Observation], ...]:
         actor = self._game.state.current_color()
+        return tuple((w, feature_vector(g, actor)) for w, g in self._successors(action))
+
+    def weighted_outcomes(self, action: Action) -> tuple[Outcome, ...]:
+        """Exact terminal branches bypass both prediction and explanation."""
+        actor = self._game.state.current_color()
+        result = []
+        for weight, game in self._successors(action):
+            payoff = visible_payoff(game, actor)
+            if payoff is None:
+                result.append(Outcome(weight, feature_vector(game, actor)))
+            else:
+                result.append(Outcome(weight, payoff=payoff))
+        return tuple(result)
+
+    def _successors(self, action: Action) -> Iterator[tuple[float, Game]]:
         engine_action = self._engine_actions[action.label]
+        if engine_action.action_type == ActionType.PLAY_MONOPOLY:
+            yield from monopoly_worlds(self._game, engine_action)
+            return
         possible = outcomes(self._game, engine_action)
         if not possible:
             clone = _copy_without_sharing_rng(self._game)
             clone.execute(engine_action)
-            return ((1.0, feature_vector(clone, actor)),)
-        rows = []
+            yield 1.0, clone
+            return
         for outcome, weight in possible:
             clone = _copy_without_sharing_rng(self._game)
             execute_outcome(clone, engine_action, outcome)
-            rows.append((weight, feature_vector(clone, actor)))
-        return tuple(rows)
+            yield weight, clone
 
     def analyze(self, model: WinProbabilityModel) -> Analysis:
         from catan_coach.engine.scoring import rank_resolved

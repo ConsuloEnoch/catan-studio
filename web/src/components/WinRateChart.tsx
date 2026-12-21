@@ -18,6 +18,7 @@ import "./WinRateChart.scss";
 
 const PAD_TOP = 14;
 const PAD_BOTTOM = 22;
+type ChartDecision = Pick<ReviewedDecision, "seat" | "ply" | "grade">;
 
 export default function WinRateChart({
   colors,
@@ -32,7 +33,7 @@ export default function WinRateChart({
   points: TimelinePoint[];
   humanColor?: Color | null;
   currentPly?: number;
-  decisions?: ReviewedDecision[];
+  decisions?: ChartDecision[];
   onSelectPly?: (ply: number) => void;
   compact?: boolean;
 }) {
@@ -62,7 +63,7 @@ export default function WinRateChart({
     PAD_TOP + (1 - Math.max(0, Math.min(1, prob))) * innerH;
 
   const blunderPlies = useMemo(() => {
-    const map = new Map<number, ReviewedDecision>();
+    const map = new Map<number, ChartDecision>();
     for (const d of decisions ?? []) {
       if (d.grade === "blunder") {
         map.set(d.ply, d);

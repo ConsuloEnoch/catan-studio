@@ -43,7 +43,7 @@ export function getNodeDelta(direction: Direction, w: number, h: number) {
 }
 
 export function getEdgeTransform(direction: Direction, size: number) {
-  const distanceToEdge = size * 0.865;
+  const distanceToEdge = size * SQRT3 / 2;
   const translate = (deg: number) =>
     `translateX(-50%) translateY(-50%) rotate(${deg}deg) translateY(${-distanceToEdge}px)`;
   switch (direction) {

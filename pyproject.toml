@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "catan-coach"
-version = "0.1.0"
-description = "Win-probability analyzer for Settlers of Catan positions"
+version = "1.2.0"
+description = "Catan Studio: browser-based play, multiplayer rooms, coaching and game review"
 requires-python = ">=3.11"
 # Derivative of catanatron, which is GPL-3.0-or-later. See docs/adr/0003.
 license = "GPL-3.0-or-later"
@@ -16,9 +16,12 @@ dependencies = [
     "numpy>=2.0",
     "pandas>=2.0",
     "lightgbm>=4.0",
+    "waitress>=3.0.2,<4",
 ]
 
 [dependency-groups]
+training = ["torch==2.9.1"]
+cuda = ["cupy-cuda12x==13.6.0", "fastrlock==0.8.3"]
 dev = ["pytest>=8", "ruff>=0.14", "mypy>=1.14", "pandas-stubs>=2"]
 
 [project.scripts]
@@ -32,6 +35,7 @@ allow-direct-references = true
 packages = ["src/catan_coach"]
 
 [tool.ruff]
+extend-exclude = ["data"]
 line-length = 100
 src = ["src", "tests"]
 
@@ -49,5 +53,5 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["catanatron.*", "lightgbm.*"]
+module = ["catanatron.*", "lightgbm.*", "waitress.*"]
 ignore_missing_imports = true

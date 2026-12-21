@@ -3,15 +3,24 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import random
+from collections.abc import Callable, Iterable, Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
 import numpy as np
 from catanatron.game import Game
-from catanatron.models.enums import ActionPrompt, ActionRecord, ActionType
+from catanatron.models.enums import (
+    DEVELOPMENT_CARDS,
+    RESOURCES,
+    ActionPrompt,
+    ActionRecord,
+    ActionType,
+)
 from catanatron.models.player import Color
 from catanatron.serialization import action_record_from_json
+from catanatron.state_functions import player_key
 from catanatron.web.models import StoredAction, StoredGame, db
 from flask import abort
 from sqlalchemy import select
@@ -20,14 +29,63 @@ from catan_coach.domain.analysis import Contribution, ExplainingModel
 from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.engine.analysis_cache import model_key, write_cache
 from catan_coach.engine.behavior import node_touches_port, opening_pips
-from catan_coach.engine.features import feature_matrix, feature_vector
+from catan_coach.engine.chance import deal_for_viewer
+from catan_coach.engine.coach_policy import opening_settlement_scores
+from catan_coach.engine.features import feature_matrix, indices_of, uses_standard_layout
 from catan_coach.engine.history import get_game_state
 from catan_coach.engine.lines import action_summaries
 from catan_coach.engine.position import action_label
 from catan_coach.engine.scoring import rank_resolved
 
-_TIMELINE_CACHE_VERSION = 2
-_RESOURCE_VARIETY_WEIGHT = 4.0 * 2.778 / 100.0
+_TIMELINE_CACHE_VERSION = 3
+_VIEW_SAMPLES = 4
+
+
+def _viewer(game: Game) -> Color | None:
+    people = [player.color for player in game.state.players if not player.is_bot]
+    return people[0] if len(people) == 1 else None
+
+
+@lru_cache(maxsize=4)
+def _private_indices(count: int) -> tuple[int, ...]:
+    names = [f"P0_{card}_IN_HAND" for card in (*RESOURCES, *DEVELOPMENT_CARDS)]
+    return indices_of([*names, "P0_ACTUAL_VPS"], count)
+
+
+def _view_matrix(game: Game, viewer: Color | None) -> np.ndarray:
+    """Produce seat rows under the same viewer's evidence, with common random draws."""
+    colors = game.state.colors
+    if not uses_standard_layout(game):
+        # The MINI adapter already contains public scores only.
+        return feature_matrix([(game, color) for color in colors])
+
+    rng = random.Random(0)
+    clone = game.copy()
+    clone.random = clone.state.random = rng
+    deal_for_viewer(clone, rng, viewer)
+    public = feature_matrix([(clone, color) for color in colors])
+    # Ownership changes only these private columns. Reuse the costly public
+    # board calculations and retain the viewer's actual hand on every draw.
+    columns = _private_indices(len(colors))
+    copies = np.repeat(public[None, :, :], _VIEW_SAMPLES, axis=0)
+    for sample in range(1, _VIEW_SAMPLES):
+        deal_for_viewer(clone, rng, viewer)
+        fields = clone.state.player_state
+        for index, color in enumerate(colors):
+            if color != viewer:
+                key = player_key(clone.state, color)
+                copies[sample, index, columns] = [
+                    *(fields[f"{key}_{card}_IN_HAND"] for card in (*RESOURCES, *DEVELOPMENT_CARDS)),
+                    fields[f"{key}_ACTUAL_VICTORY_POINTS"],
+                ]
+    return copies.reshape(-1, public.shape[1])
+
+
+def _estimate(values: np.ndarray, count: int) -> list[float]:
+    """Average the normalized distributions from the viewer's possible worlds."""
+    rows = values.reshape(-1, count)
+    normalized = [_normalize_probabilities(row.tolist()) for row in rows]
+    return [float(p) for p in np.mean(normalized, axis=0)]
 
 
 def _normalize_probabilities(raw: Sequence[float]) -> list[float]:
@@ -82,14 +140,15 @@ def seat_win_probabilities(
     """Compute normalized win probabilities for every seat plus opening heatmap data."""
     colors = list(game.state.colors)
     winner = game.winning_color()
-    matrix = feature_matrix([(game, color) for color in colors])
+    viewer = _viewer(game)
+    own_reasons: tuple[Contribution, ...] = ()
     if winner is not None:
         normalized = _winner_distribution(colors, winner)
     else:
-        raw = [float(value) for value in model.predict(matrix)]
-        normalized = _normalize_probabilities(raw)
-
-    explanations = _explain_rows(model, matrix)
+        matrix = _view_matrix(game, viewer)
+        normalized = _estimate(model.predict(matrix), len(colors))
+        if viewer is not None:
+            own_reasons = _explain_rows(model, matrix[[colors.index(viewer)]])[0]
 
     seats: list[dict[str, object]] = []
     win_probs: dict[str, float] = {}
@@ -104,9 +163,11 @@ def seat_win_probabilities(
                 "color": color.value,
                 "win_probability": prob,
                 "delta": delta,
+                "estimated": viewer != color and winner is None,
                 "reasons": [
                     {"label": reason.label, "delta": reason.delta}
-                    for reason in explanations[idx][:2]
+                    for reason in own_reasons[:2]
+                    if color == viewer
                 ],
             }
         )
@@ -117,8 +178,11 @@ def seat_win_probabilities(
         and game.state.is_initial_build_phase
         and game.state.current_prompt == ActionPrompt.BUILD_INITIAL_SETTLEMENT
     ):
-        ranked = rank_resolved(game, model)
+        visible = game.copy()
+        deal_for_viewer(visible, random.Random(0), viewer)
+        ranked = rank_resolved(visible, model, explain=False)
         summaries = action_summaries(game)
+        opening_scores = opening_settlement_scores(game)
         scored_rows: list[dict[str, object]] = []
         for row in ranked.ranked:
             parts = row.action.label.split(" ", 1)
@@ -129,9 +193,6 @@ def seat_win_probabilities(
             except ValueError:
                 continue
             pips, resources, port = _opening_node_info(game, node_id)
-            variety_bonus = len(resources) * _RESOURCE_VARIETY_WEIGHT
-            port_bonus = 0.8 if port is not None else 0.0
-            heuristic = pips + variety_bonus + port_bonus
             scored_rows.append(
                 {
                     "node_id": node_id,
@@ -142,14 +203,13 @@ def seat_win_probabilities(
                     "pips": pips,
                     "resources": resources,
                     "port": port,
-                    "heuristic": heuristic,
+                    "heuristic": opening_scores.get(row.action.label, 0.0),
                 }
             )
         scored_rows.sort(
             key=lambda item: (
-                -round(float(cast(float, item["win_probability"])), 4),
                 -float(cast(float, item["heuristic"])),
-                int(cast(int, item["node_id"])),
+                str(item["action"]),
             )
         )
         for rank_idx, item in enumerate(scored_rows, start=1):
@@ -159,6 +219,7 @@ def seat_win_probabilities(
 
     return {
         "state_index": state_index,
+        "human_color": viewer.value if viewer is not None else None,
         "model": model.name,
         "fallback": fallback,
         "notice": _model_notice(len(colors), fallback),
@@ -174,8 +235,8 @@ def previous_probabilities(game: Game, model: WinProbabilityModel) -> dict[str, 
     colors = game.state.colors
     winner = game.winning_color()
     if winner is None:
-        matrix = feature_matrix([(game, color) for color in colors])
-        norm = _normalize_probabilities([float(p) for p in model.predict(matrix)])
+        matrix = _view_matrix(game, _viewer(game))
+        norm = _estimate(model.predict(matrix), len(colors))
     else:
         norm = _winner_distribution(colors, winner)
     return {color.value: value for color, value in zip(colors, norm, strict=True)}
@@ -265,13 +326,6 @@ def build_game_timeline(
     game = get_game_state(game_id, base_index)
     if game is None:
         abort(404, description="Resource not found")
-    colors = list(game.state.colors)
-    human_color = next(
-        (player.color.value for player in game.state.players if not player.is_bot),
-        None,
-    )
-    color_names = [color.value for color in colors]
-
     entries = db.session.scalars(
         select(StoredAction)
         .where(
@@ -282,10 +336,42 @@ def build_game_timeline(
         .order_by(StoredAction.index)
     ).all()
 
-    # Collect state snapshots and run one batched model call for speed.
+    records = (action_record_from_json(json.loads(entry.payload)) for entry in entries)
+    cache = replay_timeline(game, records, model, base_index=base_index, head_index=head_index)
+    write_cache(cache_path, cache)
+    return _timeline_payload(cache, game_id=game_id, fallback=fallback)
+
+
+def replay_timeline(
+    game: Game,
+    records: Iterable[ActionRecord],
+    model: WinProbabilityModel,
+    *,
+    base_index: int,
+    head_index: int,
+    observe: Callable[[Game, ActionRecord | None], None] | None = None,
+) -> TimelineCache:
+    """Replay the supplied log in order. The caller supplies a disposable starting game."""
+    colors = list(game.state.colors)
+    viewer = _viewer(game)
+    human_color = viewer.value if viewer is not None else None
+    color_names = [color.value for color in colors]
+
+    # Bound temporary matrices on long replays. Terminal rows bypass the model.
     feature_rows: list[np.ndarray] = []
     snapshot_meta: list[dict[str, Any]] = []
-    snapshot_winners: list[Color | None] = []
+    distributions: list[list[float]] = []
+
+    def flush() -> None:
+        if not feature_rows:
+            return
+        predictions = model.predict(np.vstack(feature_rows))
+        start = 0
+        for matrix in feature_rows:
+            stop = start + len(matrix)
+            distributions.append(_estimate(predictions[start:stop], len(colors)))
+            start = stop
+        feature_rows.clear()
 
     def capture(
         ply: int,
@@ -306,15 +392,21 @@ def build_game_timeline(
                 "played": played_label,
             }
         )
-        snapshot_winners.append(game.winning_color())
-        for color in colors:
-            feature_rows.append(feature_vector(game, color))
+        winner = game.winning_color()
+        if winner is not None:
+            flush()
+            distributions.append(_winner_distribution(colors, winner))
+        else:
+            feature_rows.append(_view_matrix(game, viewer))
+            if len(feature_rows) >= 64:
+                flush()
 
     capture(base_index, None, None, None, None, None)
     dice_histogram = {str(total): 0 for total in range(2, 13)}
 
-    for entry in entries:
-        record = action_record_from_json(json.loads(entry.payload))
+    for index, record in enumerate(records, base_index):
+        if observe:
+            observe(game, record)
         total = _dice_total(record)
         if total is not None and 2 <= total <= 12:
             dice_histogram[str(total)] += 1
@@ -322,11 +414,11 @@ def build_game_timeline(
         action_type = record.action.action_type.name
         detail, played_label = _visible_action(record, human_color)
         game.execute(record.action, validate_action=False, action_record=record)
-        capture(int(entry.index) + 1, actor, action_type, detail, total, played_label)
+        capture(index + 1, actor, action_type, detail, total, played_label)
 
-    num_colors = len(colors)
-    matrix = np.vstack(feature_rows)
-    raw_preds = np.asarray(model.predict(matrix), dtype=np.float64)
+    if observe:
+        observe(game, None)
+    flush()
 
     points: list[dict[str, object]] = []
     net_luck: dict[str, float] = {name: 0.0 for name in color_names}
@@ -334,15 +426,7 @@ def build_game_timeline(
     biggest_drop: dict[str, tuple[float, int | None]] = {name: (0.0, None) for name in color_names}
 
     prev_probs: dict[str, float] | None = None
-    for idx, info in enumerate(snapshot_meta):
-        win_color = snapshot_winners[idx]
-        if win_color is not None:
-            norm = _winner_distribution(colors, win_color)
-        else:
-            start = idx * num_colors
-            norm = _normalize_probabilities(
-                [float(value) for value in raw_preds[start : start + num_colors]]
-            )
+    for info, norm in zip(snapshot_meta, distributions, strict=True):
         probs = {name: norm[c_idx] for c_idx, name in enumerate(color_names)}
         is_roll = info["action_type"] == ActionType.ROLL.name and prev_probs is not None
         luck_delta = {
@@ -396,8 +480,7 @@ def build_game_timeline(
         "luck_summary": luck_summary,
         "dice_histogram": dice_histogram,
     }
-    write_cache(cache_path, cache)
-    return _timeline_payload(cache, game_id=game_id, fallback=fallback)
+    return cache
 
 
 def _timeline_payload(

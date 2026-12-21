@@ -1,0 +1,117 @@
+@use "../variables.scss" as v;
+
+.reaction-menu {
+  padding: 14px;
+  width: min(307px, calc(100vw - 34px));
+  h3 {
+    margin: 0 0 9px;
+    font-size: 0.8rem;
+    color: v.$text-secondary;
+  }
+  > div {
+    display: grid;
+    gap: 6px;
+  }
+  button {
+    cursor: pointer;
+    border-radius: 10px;
+    background: v.$bg-glass;
+    border: 1px solid v.$border-subtle;
+    color: v.$text-primary;
+    font: inherit;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 6px;
+    &:hover,
+    &:focus-visible {
+      border-color: v.$gold;
+    }
+    &:active {
+      background: rgba(v.$gold, 0.15);
+    }
+    span {
+      font-size: 1.15rem;
+    }
+  }
+  .reaction-phrases {
+    grid-template-columns: repeat(2, 1fr);
+    margin-bottom: 16px;
+  }
+  .reaction-resources {
+    grid-template-columns: repeat(5, 1fr);
+    button {
+      flex-direction: column;
+      justify-content: center;
+      padding: 6px 0;
+      font-size: 0.73rem;
+    }
+  }
+}
+
+.reaction-resources .card-art,
+.reaction-bubble .card-art {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.reaction-bubbles {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 94px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.reaction-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(v.$bg-ocean, 0.96);
+  border: 1px solid v.$border-gold;
+  border-radius: 16px 16px 16px 3px;
+  padding: 9px 13px;
+  font-size: 0.85rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  strong {
+    max-width: min(12ch, 20vw);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .card-art {
+    margin: 0 4px;
+    vertical-align: middle;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    animation: bubble-in 0.27s cubic-bezier(0.21, 1.6, 0.52, 1);
+    transform-origin: bottom left;
+  }
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.82);
+  }
+}
+@media (max-width: 420px), (max-height: 500px) {
+  .room-react span {
+    display: none;
+  }
+}
+.room-pace {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 18px;
+  font-size: 0.83rem;
+  .room-switch {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .room-switch button {
+    font-size: 0.82rem;
+  }
+}

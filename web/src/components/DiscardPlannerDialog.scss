@@ -1,117 +1,117 @@
 @use "../variables.scss";
 
 .discard-planner {
-  .MuiPaper-root {
-    background-color: #1a1a1a;
-    color: #e0e0e0;
-    border-radius: 8px;
-    border: 1px solid #333;
-    box-shadow: 0 0 10px rgba(0, 150, 255, 0.05);
+  .MuiDialog-paper {
+    background: variables.$bg-panel-solid;
+    color: variables.$text-primary;
+    border: 1px solid variables.$border-gold;
+    border-radius: 16px;
+    max-height: calc(100dvh - 32px);
+    margin: 16px;
+    width: min(444px, calc(100% - 24px));
+    font-variant-numeric: tabular-nums;
   }
-
   .MuiDialogTitle-root {
-    text-align: center;
-    background-color: #222;
-    padding: 12px 20px;
-    font-size: 1.1rem;
-    font-weight: bold;
-    border-bottom: 1px solid #333;
-  }
-
-  .MuiDialogContent-root {
-    padding: 20px;
-  }
-
-  .discard-note {
-    margin-top: 4px;
-  }
-
-  .discard-summary {
-    padding-top: 16px;
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-
-  .selected-discard-list {
-    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
     flex-wrap: wrap;
-    gap: 8px;
+    padding: 17px 20px 14px;
+    font-size: 1.02rem;
+    font-weight: 700;
+    small {
+      color: variables.$gold-bright;
+      font-size: 0.8rem;
+      &.is-complete {
+        color: variables.$emerald;
+      }
+    }
   }
-
-  .selected-discard-chip {
-    text-transform: none;
+  .MuiDialogContent-root {
+    padding: 0 20px 12px;
+    color: variables.$text-secondary;
+    font-size: 0.8rem;
   }
-
-  .resource-grid {
+  .discard-columns {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-
-    @media (max-width: variables.$sm-breakpoint) {
-      grid-template-columns: 1fr;
+    grid-template-columns: minmax(92px, 1fr) 118px minmax(46px, 0.6fr);
+    text-align: center;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 0 6px;
+    color: variables.$text-secondary;
+    font-size: 0.75rem;
+    > span:first-child {
+      text-align: left;
+    }
+    &.discard-row {
+      padding: 6px 0;
+      border-top: 1px solid variables.$border-subtle;
+      font-size: 0.84rem;
+      color: variables.$text-primary;
+    }
+    b {
+      color: variables.$emerald;
     }
   }
-
-  .resource-button {
-    min-height: 54px;
-    font-size: 0.9rem;
-    text-transform: none;
-    background-color: #2a2a2a;
-    border-radius: 4px;
-    transition: all 0.3s ease;
-    border: 1px solid #444;
-    overflow: hidden;
-    position: relative;
-
-    &:hover,
-    &:focus {
-      background-color: #222;
+  .discard-card-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .discard-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    strong {
+      color: variables.$text-muted;
     }
-
-    .wood {
-      color: #009b00;
+    .is-selected {
+      color: variables.$gold-bright;
     }
-    .brick {
-      color: #ff0000;
-    }
-    .wheat {
-      color: #ba9202;
-    }
-    .sheep {
-      color: #3eda58;
-    }
-    .ore {
-      color: #b0b0b0;
-    }
-
-    .resource-name {
-      font-weight: bold;
-    }
-
-    .resource-meta {
-      color: #c7c7c7;
-      font-size: 0.75rem;
+    button {
+      width: 35px;
+      height: 34px;
+      cursor: pointer;
+      color: variables.$gold-bright;
+      font-size: 1.1rem;
+      border-radius: 8px;
+      background: variables.$bg-glass;
+      border: 1px solid variables.$border-subtle;
+      &:hover:not(:disabled) {
+        background: rgba(224, 179, 84, 0.15);
+      }
+      &:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
     }
   }
-
+  .discard-hint {
+    margin: 6px 0 0;
+    font-size: 0.76rem;
+  }
   .MuiDialogActions-root {
-    background-color: #222;
-    padding: 12px 20px;
-    border-top: 1px solid #333;
-  }
-
-  .cancel-button {
-    color: #0099ff;
-    font-weight: bold;
-
-    &:hover {
-      background-color: rgba(0, 153, 255, 0.1);
+    padding: 12px 16px;
+    border-top: 1px solid variables.$border-subtle;
+    .MuiButton-root {
+      text-transform: none;
+    }
+    .MuiButton-root:first-child {
+      margin-right: auto;
     }
   }
-
-  .clear-button {
-    color: #c7c7c7;
+  @media (max-width: 420px) {
+    .MuiDialogTitle-root,
+    .MuiDialogContent-root {
+      padding-inline: 12px;
+    }
+    .MuiDialogActions-root {
+      padding: 10px;
+    }
+    .discard-columns {
+      grid-template-columns: minmax(82px, 1fr) 104px minmax(35px, 0.6fr);
+    }
   }
 }

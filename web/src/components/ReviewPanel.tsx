@@ -9,6 +9,8 @@ import {
 } from "../i18n";
 import type { BlunderReport } from "../utils/api.types";
 import ReasonList from "./ReasonList";
+import { WinningLine } from "./CoachStrategy";
+import { decisionStats } from "../utils/decisionStats";
 
 import "./coach.scss";
 import "./ReviewPanel.scss";
@@ -38,6 +40,8 @@ export default function ReviewPanel({
   }, [byLoss, report]);
 
   const notice = translateNotice(report?.notice ?? null, locale);
+  const summary =
+    report?.complete && decisions.length > 0 ? decisionStats(decisions) : null;
 
   return (
     <section
@@ -61,6 +65,18 @@ export default function ReviewPanel({
       {report && (
         <>
           {notice && <p className="review-notice">{notice}</p>}
+          {summary && (
+            <div className="review-summary tabular-nums">
+              <span>
+                {isZh ? "决策评分" : "Accuracy"}{" "}
+                <strong>{summary.accuracy.toFixed(0)}</strong>
+              </span>
+              <span>
+                {isZh ? "重大失误" : "Blunders"}{" "}
+                <strong>{summary.counts.blunder}</strong>
+              </span>
+            </div>
+          )}
           {!report.complete && (
             <p className="review-meta">
               {isZh
@@ -129,7 +145,11 @@ export default function ReviewPanel({
                         : `Preferred ${readableActionText(decision.best, locale)}`}
                     </span>
                   )}
-                  <ReasonList reasons={decision.reasons} />
+                  {decision.winning_line?.length ? (
+                    <WinningLine line={decision.winning_line} />
+                  ) : (
+                    <ReasonList reasons={decision.reasons} />
+                  )}
                 </button>
               </li>
             ))}

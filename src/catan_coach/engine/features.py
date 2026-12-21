@@ -40,6 +40,15 @@ PHASE_FEATURES = (
 _PROBE_COLORS = (Color.RED, Color.BLUE, Color.WHITE, Color.ORANGE)
 _EFFECTIVE_PRODUCTION = build_production_features(True)
 _Extractor = Callable[[Game, Color], Mapping[str, object]]
+_worker_vector: Callable[[Game, Color], np.ndarray] | None = None
+
+
+def set_worker_cache(enabled: bool) -> None:
+    """Opt in only in single-threaded simulation workers, never in the UI."""
+    global _worker_vector
+    from catan_coach.engine.campaign_features import BoardColumns
+
+    _worker_vector = BoardColumns().vector if enabled else None
 
 
 def _production(game: Game, color: Color) -> Mapping[str, object]:
@@ -104,6 +113,8 @@ def feature_vector(game: Game, color: Color) -> np.ndarray:
             [get_visible_victory_points(game.state, c) for c in colors[seat:] + colors[:seat]],
             dtype=np.float64,
         )
+    if _worker_vector is not None:
+        return _worker_vector(game, color)
     base = np.asarray(create_sample_vector(game, color), dtype=np.float64)
     public = np.asarray(_public_values(game, color), dtype=np.float64)
     return np.concatenate((base, public))

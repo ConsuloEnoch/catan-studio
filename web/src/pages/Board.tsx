@@ -1,6 +1,6 @@
 import classnames from "classnames";
 
-import { SQRT3 } from "../utils/coordinates";
+import { fitBoard } from "../utils/boardLayout";
 import type {
   GameAction,
   GameState,
@@ -8,26 +8,13 @@ import type {
   TileCoordinate,
 } from "../utils/api.types";
 import { sameEdge, type BoardHighlight } from "../utils/boardTarget";
+import { useActionCue } from "../components/ActionFeedback";
 import Tile from "./Tile";
 import Node from "./Node";
 import Edge, { toEdgeId, type EdgeId } from "./Edge";
 import Robber from "./Robber";
 
 import "./Board.scss";
-
-/**
- * This uses the formulas: W = SQRT3 * size and H = 2 * size.
- * Math comes from https://www.redblobgames.com/grids/hexagons/.
- */
-function computeDefaultSize(divWidth: number, divHeight: number): number {
-  const numLevels = 6; // 3 rings + 1/2 a tile for the outer water ring
-  const maxSizeThatRespectsHeight = (4 * divHeight) / (3 * numLevels + 1) / 2;
-  const correspondingWidth = SQRT3 * maxSizeThatRespectsHeight;
-  if (numLevels * correspondingWidth < divWidth) {
-    return maxSizeThatRespectsHeight;
-  }
-  return divWidth / numLevels / SQRT3;
-}
 
 type BoardProps = {
   width: number;
@@ -78,10 +65,14 @@ export default function Board({
   openingNodes,
   onHoverNode,
 }: BoardProps) {
-  const containerHeight = Math.max(180, height - topInset - bottomInset);
-  const containerWidth = Math.max(240, width - leftInset - rightInset);
+  const cue = useActionCue();
+  const action =
+    !replayMode && cue?.index === gameState.state_index ? cue.action : null;
+  const moving = action?.[1] === "MOVE_ROBBER";
+  const containerHeight = height - topInset - bottomInset;
+  const containerWidth = width - leftInset - rightInset;
   const center: [number, number] = [containerWidth / 2, containerHeight / 2];
-  const size = computeDefaultSize(containerWidth, containerHeight);
+  const size = fitBoard(gameState.tiles, containerWidth, containerHeight);
   if (!size) {
     return null;
   }
@@ -97,9 +88,23 @@ export default function Board({
   const tiles = gameState.tiles.map(({ coordinate, tile }) => {
     const tileKey = `${coordinate}`;
     const spotlight = highlight?.tileKey === tileKey;
+    const robber = tileKey === String(gameState.robber_coordinate);
+    const rolled =
+      action?.[1] === "ROLL" &&
+      tile.type === "RESOURCE_TILE" &&
+      tile.number === cue?.total;
     return (
       <Tile
-        key={tileKey}
+        key={rolled ? tileKey + "-" + cue?.index : tileKey}
+        effect={
+          rolled
+            ? robber
+              ? "blocked"
+              : "rolled"
+            : moving && robber
+              ? "raided"
+              : undefined
+        }
         center={center}
         coordinate={coordinate}
         tile={tile}
@@ -125,12 +130,18 @@ export default function Board({
       return (
         <Node
           id={id}
+          landed={
+            (action?.[1] === "BUILD_SETTLEMENT" ||
+              action?.[1] === "BUILD_CITY") &&
+            action[2] === id
+          }
           key={id}
           center={center}
           size={size}
           coordinate={tile_coordinate}
           direction={direction}
           building={building}
+          playable={!replayMode && !!nodeActions?.[id]}
           color={color}
           flashing={
             spotlight || (!replayMode && !!nodeActions && id in nodeActions)
@@ -152,6 +163,9 @@ export default function Board({
       const spotlight = sameEdge(id, highlight?.edgeId ?? null);
       return (
         <Edge
+          landed={
+            action?.[1] === "BUILD_ROAD" && toEdgeId(action[2]) === toEdgeId(id)
+          }
           id={`${id[0]},${id[1]}`}
           key={`${id}`}
           center={center}
@@ -159,6 +173,7 @@ export default function Board({
           coordinate={tile_coordinate}
           direction={direction}
           color={color}
+          playable={!replayMode && !!edgeActions?.[toEdgeId(id)]}
           flashing={spotlight || (!!edgeActions && toEdgeId(id) in edgeActions)}
           spotlight={spotlight}
           onClick={buildOnEdgeClick(
@@ -170,11 +185,21 @@ export default function Board({
     },
   );
   return (
-    <div className={classnames("board", { show })}>
+    <div
+      className={classnames("board", { show })}
+      style={{ "--tile-radius": size + "px" } as React.CSSProperties}
+    >
       {tiles}
       {edges}
       {nodes}
       <Robber
+        onDesert={gameState.tiles.some(
+          ({ tile, coordinate }) =>
+            tile.type === "DESERT" &&
+            String(coordinate) === String(gameState.robber_coordinate),
+        )}
+        moving={moving}
+        alerted={action?.[1] === "ROLL" && cue?.total === 7}
         center={center}
         size={size}
         coordinate={gameState.robber_coordinate}

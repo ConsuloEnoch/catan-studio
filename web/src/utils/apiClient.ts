@@ -3,12 +3,16 @@ import axios from "axios";
 import { API_URL } from "../configuration";
 import type {
   BlunderReport,
+  CoachInfo,
+  CoachStrategy,
   Color,
   GameAction,
   GameState,
   GameTimelineResponse,
   LiveAnalysis,
   PositionLines,
+  ReportInfo,
+  ReviewIndex,
   SearchSnapshot,
   WinProbabilitiesResponse,
 } from "./api.types";
@@ -23,6 +27,8 @@ export type PlayerParam = {
   default: number | string | boolean | null;
   /** Only present when the param declares a fixed set of values. */
   choices?: Array<string | number>;
+  min?: number;
+  max?: number;
   help: string;
 };
 
@@ -46,9 +52,12 @@ export type StateIndex = number | `${number}` | "latest";
 export interface SavedGame {
   game_id: string;
   players: PlayerKey[];
+  gnn_seats?: boolean[];
   state_index: number;
   status: "in_progress" | "finished";
   winning_color: Color | null;
+  version?: string | null;
+  version_available?: boolean;
   human_color?: Color | null;
   turn_count?: number;
   vps?: Partial<Record<Color, number>>;
@@ -70,6 +79,10 @@ export async function getPlayers(): Promise<PlayerEntry[]> {
   return response.data;
 }
 
+export async function getCoach(): Promise<CoachInfo> {
+  return (await axios.get<CoachInfo>(API_URL + "/api/coach")).data;
+}
+
 export async function getGames(details = false): Promise<SavedGame[]> {
   const response = details
     ? await axios.get<SavedGame[]>(API_URL + "/api/games", {
@@ -86,10 +99,11 @@ export async function deleteGame(gameId: string): Promise<void> {
 export async function branchGame(
   gameId: string,
   stateIndex: number,
+  stable = false,
 ): Promise<{ game_id: string; state_index: number }> {
   const response = await axios.post<{ game_id: string; state_index: number }>(
     `${API_URL}/api/games/${gameId}/branch`,
-    { state_index: stateIndex },
+    { state_index: stateIndex, ...(stable && { stable: true }) },
   );
   return response.data;
 }
@@ -101,7 +115,8 @@ export async function getWinProbabilities(
   const response = await axios.get<WinProbabilitiesResponse>(
     `${API_URL}/api/games/${gameId}/win-probabilities`,
     {
-      params: stateIndex !== undefined ? { state_index: stateIndex } : undefined,
+      params:
+        stateIndex !== undefined ? { state_index: stateIndex } : undefined,
     },
   );
   return response.data;
@@ -150,20 +165,60 @@ export async function getReview(gameId: string): Promise<BlunderReport> {
   return response.data;
 }
 
+export async function listReviews(gameId: string): Promise<ReviewIndex> {
+  return (
+    await axios.get<ReviewIndex>(`${API_URL}/api/games/${gameId}/reviews`)
+  ).data;
+}
+
+export async function requestDeepReview(
+  gameId: string,
+  reportId?: string,
+): Promise<ReportInfo> {
+  const endpoint = reportId ? `${encodeURIComponent(reportId)}/resume` : "deep";
+  return (
+    await axios.post<ReportInfo>(
+      `${API_URL}/api/games/${gameId}/reviews/${endpoint}`,
+      {},
+    )
+  ).data;
+}
+
+export async function getDeepReview(
+  gameId: string,
+  reportId: string,
+): Promise<BlunderReport & ReportInfo> {
+  return (
+    await axios.get<BlunderReport & ReportInfo>(
+      `${API_URL}/api/games/${gameId}/reviews/${encodeURIComponent(reportId)}`,
+    )
+  ).data;
+}
+
 export async function getPositionLines(
   gameId: string,
   stateIndex: number,
+  strategy: CoachStrategy = "stable",
 ): Promise<PositionLines> {
   const response = await axios.get<PositionLines>(
-    `${API_URL}/api/games/${gameId}/states/${stateIndex}/analysis`,
+    `${API_URL}/api/games/${gameId}/states/${stateIndex}/analysis${strategy === "gnn" ? "?strategy=gnn" : ""}`,
   );
   return response.data;
 }
 
-export async function getAnalysis(gameId: string, stateIndex: number): Promise<LiveAnalysis> {
+export async function getAnalysis(
+  gameId: string,
+  stateIndex: number,
+  strategy: CoachStrategy = "stable",
+): Promise<LiveAnalysis> {
   const response = await axios.get<LiveAnalysis>(
     `${API_URL}/api/games/${gameId}/analysis`,
-    { params: { state_index: stateIndex } },
+    {
+      params: {
+        state_index: stateIndex,
+        ...(strategy === "gnn" && { strategy }),
+      },
+    },
   );
   return response.data;
 }
@@ -172,6 +227,7 @@ export async function startSearch(
   gameId: string,
   budget: {
     mode: "immediate" | "timed" | "continuous";
+    strategy?: CoachStrategy;
     seconds?: number;
     state_index: number;
   },
@@ -220,11 +276,31 @@ export async function resumeSearch(
 }
 
 /** The server only accepts a bot tick or a human choice at the displayed ply. */
-export async function postAction(gameId: string, stateIndex: number, action?: GameAction) {
-  const response = await axios.post<GameState>(
-    `${API_URL}/api/games/${gameId}/actions`,
-    action,
-    { params: { state_index: stateIndex } },
-  );
-  return response.data;
+export async function postAction(
+  gameId: string,
+  stateIndex: number,
+  action?: GameAction,
+) {
+  try {
+    const response = await axios.post<GameState>(
+      `${API_URL}/api/games/${gameId}/actions`,
+      action,
+      { params: { state_index: stateIndex } },
+    );
+    return response.data;
+  } catch (error) {
+    // A version can go missing after the page was loaded. Refresh the head
+    // without retrying the action or substituting another model.
+    const failure = (
+      error as { response?: { status: number; data?: { error?: string } } }
+    )?.response;
+    if (
+      failure?.status === 409 &&
+      failure.data?.error === "version_unavailable"
+    ) {
+      const head = await getState(gameId);
+      return { ...head, version_available: false };
+    }
+    throw error;
+  }
 }

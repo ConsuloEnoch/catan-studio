@@ -9,6 +9,7 @@ import {
 } from "../i18n";
 import { type Color, type PlayerState } from "../utils/api.types";
 import ResourceCards from "./ResourceCards";
+import { useActionCue } from "./ActionFeedback";
 
 import "./PlayerStateBox.scss";
 
@@ -16,6 +17,8 @@ export default function PlayerStateBox({
   playerState,
   playerKey,
   color,
+  name,
+  finalScore,
   isCurrent = false,
   isHuman = false,
   winProbability,
@@ -25,6 +28,8 @@ export default function PlayerStateBox({
   playerState: PlayerState;
   playerKey: string;
   color: Color;
+  name?: string;
+  finalScore?: number;
   isCurrent?: boolean;
   isHuman?: boolean;
   winProbability?: number;
@@ -32,15 +37,20 @@ export default function PlayerStateBox({
   hideWinRate?: boolean;
 }) {
   const { locale, isZh } = useLocale();
+  const cue = useActionCue();
+  const change = cue?.seats.find((s) => s.color === color);
   const numberValue = (suffix: string) => {
     const value = playerState[`${playerKey}_${suffix}`];
     return typeof value === "number" ? value : 0;
   };
-  const actualVps = numberValue(
-    playerState[`${playerKey}_ACTUAL_VICTORY_POINTS`] === undefined
-      ? "VICTORY_POINTS"
-      : "ACTUAL_VICTORY_POINTS",
-  );
+  const actualVps =
+    finalScore ??
+    numberValue(
+      !isHuman ||
+        playerState[`${playerKey}_ACTUAL_VICTORY_POINTS`] === undefined
+        ? "VICTORY_POINTS"
+        : "ACTUAL_VICTORY_POINTS",
+    );
   const hasArmy = Boolean(playerState[`${playerKey}_HAS_ARMY`]);
   const hasRoad = Boolean(playerState[`${playerKey}_HAS_ROAD`]);
 
@@ -51,20 +61,32 @@ export default function PlayerStateBox({
         "is-human": isHuman,
       })}
     >
+      {cue &&
+        (cue.action[0] === color ||
+          (isHuman && cue.yourTurn) ||
+          !!change?.resources ||
+          !!change?.points) && (
+          <span
+            className="seat-flash"
+            key={cue.index}
+            aria-hidden
+            style={{ color: isCurrent ? "#f0ca72" : SEAT_COLORS[color] }}
+          />
+        )}
       <div className="seat-header">
         <div className="seat-identity">
           <span
             className="seat-dot"
             style={{ background: SEAT_COLORS[color] }}
           />
-          <span className="seat-name">{colorName(color, locale)}</span>
+          <span className="seat-name" title={name}>
+            {name || colorName(color, locale)}
+          </span>
           {isHuman && (
             <span className="seat-tag is-you">{isZh ? "你" : "YOU"}</span>
           )}
           {isCurrent && (
-            <span className="seat-tag is-turn">
-              {isZh ? "行动中" : "TURN"}
-            </span>
+            <span className="seat-tag is-turn">{isZh ? "行动中" : "TURN"}</span>
           )}
         </div>
         {!hideWinRate && winProbability !== undefined && (
@@ -75,7 +97,9 @@ export default function PlayerStateBox({
             {winDelta !== undefined && Math.abs(winDelta) >= 0.005 && (
               <span
                 className={
-                  winDelta > 0 ? "seat-winrate__delta is-up" : "seat-winrate__delta is-down"
+                  winDelta > 0
+                    ? "seat-winrate__delta is-up"
+                    : "seat-winrate__delta is-down"
                 }
               >
                 {formatDelta(winDelta)}
@@ -85,7 +109,11 @@ export default function PlayerStateBox({
         )}
       </div>
 
-      <ResourceCards playerState={playerState} playerKey={playerKey} />
+      <ResourceCards
+        playerState={playerState}
+        playerKey={playerKey}
+        faceDown={!isHuman}
+      />
 
       <div className="scores">
         <div
@@ -110,7 +138,14 @@ export default function PlayerStateBox({
           className={cn("score-pill is-vp", { "is-awarded": actualVps >= 10 })}
           title={isZh ? "胜利点数" : "Victory Points"}
         >
-          <span className="score-pill__val tabular-nums">{actualVps}</span>
+          <span
+            key={actualVps}
+            className={cn("score-pill__val tabular-nums", {
+              "changed-score": !!change?.points,
+            })}
+          >
+            {actualVps}
+          </span>
           <small>{isZh ? "胜利点" : "VP"}</small>
         </div>
       </div>

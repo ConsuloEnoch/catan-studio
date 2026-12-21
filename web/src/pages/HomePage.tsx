@@ -16,11 +16,14 @@ import AutoGraphRoundedIcon from "@mui/icons-material/AutoGraphRounded";
 import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import { GridLoader } from "react-spinners";
 
 import PlayerSetup from "../components/PlayerSetup";
 import StudioHeader from "../components/StudioHeader";
+import { versionLabel } from "../components/CoachStrategy";
+import { useCoachInfo } from "../hooks/useCoachStrategy";
 import { botMeta, colorName, SEAT_COLORS, useLocale } from "../i18n";
 import type { Color } from "../utils/api.types";
 import {
@@ -113,6 +116,14 @@ export default function HomePage() {
   const [startError, setStartError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SavedGame | null>(null);
   const navigate = useNavigate();
+  const coachInfo = useCoachInfo();
+  const gnnAvailable = Boolean(
+    coachInfo?.gnn_available && players.length === 4 && mapTemplate === "BASE"
+    && vpsToWin === 10 && discardLimit === 7 && !friendlyRobber,
+  );
+  const invalidGnn = !gnnAvailable && players.some(
+    (player) => player.key === "COACH_SEARCH" && player.params.gnn,
+  );
 
   const refreshGames = useCallback(() => {
     getGames(true)
@@ -240,7 +251,7 @@ export default function HomePage() {
   };
 
   const handleCreateGame = async () => {
-    if (hasInvalidHumanCount || hasInvalidBotParams || players.length < 3) {
+    if (hasInvalidHumanCount || hasInvalidBotParams || invalidGnn || players.length < 3) {
       return;
     }
     setLoading(true);
@@ -282,12 +293,17 @@ export default function HomePage() {
 
   return (
     <div className="home-page">
-      <StudioHeader showBackHome={false} />
+      <StudioHeader showBackHome={false} actions={
+        <button type="button" className="studio-action-btn is-primary" onClick={() => navigate("/rooms")}>
+          <GroupsRoundedIcon fontSize="small" />
+          {isZh ? "多人联机" : "Multiplayer"}
+        </button>
+      } />
 
       <div className="home-page__inner">
         <section className="hero-banner">
           <div className="hero-banner__eyebrow">
-            {isZh ? "本地单机对战 · 胜率引擎 · 深度复盘" : "Local AI · Win Probability · Deep Review"}
+            {isZh ? "单机对战 · 多人联机 · 深度复盘" : "Local AI · Multiplayer · Deep Review"}
           </div>
           <h1 className="logo hero-banner__title">
             {isZh ? "卡坦岛集成工作台" : "Catan Studio"}
@@ -443,6 +459,12 @@ export default function HomePage() {
                       : "Exactly one Human player is required."}
                   </Alert>
                 )}
+                {invalidGnn && (
+                  <Alert severity="warning" className="players-alert">
+                    {isZh ? "请取消 GNN，或恢复标准规则。需要四人基础地图、10 分获胜、弃牌上限 7、关闭友善强盗，并安装 GNN。"
+                      : "Turn off GNN or restore standard play. GNN requires the installed model, a four-player base map, 10 VP, discard limit 7 and friendly robber off."}
+                  </Alert>
+                )}
                 {hasInvalidBotParams && (
                   <Alert severity="error" className="players-alert">
                     {isZh
@@ -464,6 +486,7 @@ export default function HomePage() {
                       index={index}
                       player={player}
                       available={available}
+                      gnnAvailable={gnnAvailable}
                       humanKeys={humanKeys}
                       humanCount={humanCount}
                       canRemove={players.length > 3}
@@ -496,6 +519,7 @@ export default function HomePage() {
                 disabled={
                   hasInvalidHumanCount ||
                   hasInvalidBotParams ||
+                  invalidGnn ||
                   players.length < 3
                 }
                 onClick={handleCreateGame}
@@ -559,7 +583,7 @@ export default function HomePage() {
                                   className="seat-chip__dot"
                                   style={{ background: SEAT_COLORS[seatColor] }}
                                 />
-                                <span>{meta.label}</span>
+                                <span>{game.gnn_seats?.[idx] ? (isZh ? "GNN 宗师" : "GNN Grandmaster") : meta.label}</span>
                                 {vp !== undefined && (
                                   <strong className="tabular-nums">{vp}VP</strong>
                                 )}
@@ -569,7 +593,7 @@ export default function HomePage() {
                         </div>
 
                         <div className="saved-game-card__actions">
-                          {!isFinished && (
+                          {!isFinished && game.version_available !== false && (
                             <Button
                               size="small"
                               variant="contained"
@@ -585,7 +609,7 @@ export default function HomePage() {
                             color={isFinished ? "primary" : "inherit"}
                             onClick={() => navigate(`/replays/${game.game_id}`)}
                           >
-                            {isZh ? "深度复盘" : "Review"}
+                            {isZh ? "复盘" : "Review"}
                           </Button>
                           <Tooltip title={isZh ? "删除存档" : "Delete match"}>
                             <IconButton
@@ -597,6 +621,20 @@ export default function HomePage() {
                             </IconButton>
                           </Tooltip>
                         </div>
+                        {game.version_available === false ? (
+                          <small className="version-warning">
+                            {isZh ? "原模型缺失。可查看历史报告，或在复盘中分叉到稳定版。"
+                              : "Original model unavailable. Open Review to read saved reports or branch with the stable model."}
+                          </small>
+                        ) : game.version === null ? (
+                          <small className="version-warning">
+                            {isZh ? "旧存档未记录版本，续局使用当前稳定版。" : "Legacy save without a model version. Play continues with the stable model."}
+                          </small>
+                        ) : game.version ? (
+                          <small className="saved-game-card__meta" title={game.version}>
+                            {isZh ? "对局版本" : "Game version"} · {versionLabel(game.version)}
+                          </small>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -618,8 +656,8 @@ export default function HomePage() {
         </DialogTitle>
         <DialogContent>
           {isZh
-            ? "删除后将同步移除本地 SQLite 记录与复盘/时间轴缓存，且无法恢复。"
-            : "This permanently removes the saved game and its cached review/timeline."}
+            ? "删除将停止本局后台重评，并永久移除存档、所有版本的复盘报告和时间轴。"
+            : "Deleting stops this game’s background review and permanently removes the save, all review versions and its timeline."}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDeleteTarget(null)}>

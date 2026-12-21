@@ -11,6 +11,8 @@ import type {
   SearchSnapshot,
 } from "../utils/api.types";
 import ReasonList from "./ReasonList";
+import { PrivateTurn, WinningLine, versionLabel } from "./CoachStrategy";
+import { DiscardAdvice, DevelopmentOdds } from "./CoachAdvice";
 import SearchStatus from "./SearchStatus";
 
 import "./coach.scss";
@@ -32,7 +34,17 @@ export default function PositionLines({
   onHoverAction?: (action: string | null) => void;
 }) {
   const { locale, isZh } = useLocale();
+  if (lines?.private_turn || snapshot?.private_turn) return <PrivateTurn />;
   const notice = translateNotice(lines?.notice ?? null, locale);
+  if (lines?.discard_plan) {
+    return <section className="position-lines" aria-label={isZh ? "弃牌复盘" : "Discard review"}>
+      <DiscardAdvice key={lines.discard_plan.state_index} plan={lines.discard_plan} />
+      {lines.played && <p className="position-meta">
+        {isZh ? "该步实际操作 · " : "Played this step · "}{readableActionText(lines.played, locale)}
+      </p>}
+      <DevelopmentOdds estimates={lines.development_estimates} />
+    </section>;
+  }
 
   return (
     <section
@@ -55,6 +67,7 @@ export default function PositionLines({
         <SearchStatus snapshot={snapshot} onStop={onStop} onResume={onResume} />
       )}
       {error && <p className="panel-error">{error}</p>}
+      <DevelopmentOdds estimates={lines?.development_estimates} />
       {!lines && !error && (
         <p className="analysis-meta">
           {isZh ? "正在读取该局面…" : "Reading this position…"}
@@ -71,17 +84,25 @@ export default function PositionLines({
             {isZh
               ? `${colorName(lines.seat, "zh")}行动 · 最佳 ${formatPercent(lines.win_probability ?? 0)}`
               : `${colorName(lines.seat, "en")} to move · best ${formatPercent(lines.win_probability ?? 0)}`}
+            {lines.version && (
+              <span title={lines.version}>
+                {" "}
+                · {versionLabel(lines.version)}
+              </span>
+            )}
           </p>
           {notice && <p className="position-notice">{notice}</p>}
           {lines.forced && (
             <p className="analysis-meta">
-              {isZh ? "当前仅有唯一合法动作。" : "This move is the only legal one."}
+              {isZh
+                ? "当前仅有唯一合法动作。"
+                : "This move is the only legal one."}
             </p>
           )}
           <ol>
             {lines.lines.map((line, index) => {
               const played = line.action === lines.played;
-              const rank = index < 5 ? index + 1 : null;
+              const rank = index < 5 || !played ? index + 1 : null;
               const summaryText = translatePositionSummary(
                 line.summary,
                 locale,
@@ -90,19 +111,23 @@ export default function PositionLines({
                 <li
                   key={line.action}
                   className={`move-card ${played ? "is-played" : ""} ${
-                    index === 0 ? "is-top" : ""
+                    index === 0 || line.winning_line?.length ? "is-top" : ""
                   }`}
                   onMouseEnter={() => onHoverAction?.(line.action)}
                   onMouseLeave={() => onHoverAction?.(null)}
                 >
                   <div className="move-card-top">
                     <span className="position-rank">
-                      {rank !== null
-                        ? `#${rank}`
-                        : isZh
-                          ? "实战"
-                          : "Played"}
-                      {played && rank !== null
+                      {line.winning_line?.length
+                        ? isZh
+                          ? "必胜首步"
+                          : "Winning move"
+                        : rank !== null
+                          ? `#${rank}`
+                          : isZh
+                            ? "实战"
+                            : "Played"}
+                      {played && (rank !== null || line.winning_line?.length)
                         ? isZh
                           ? " · 实战选择"
                           : " · played"
@@ -132,7 +157,11 @@ export default function PositionLines({
                         : `${(line.loss * 100).toFixed(1)} points behind best`}
                     </span>
                   )}
-                  <ReasonList reasons={line.reasons} />
+                  {line.winning_line?.length ? (
+                    <WinningLine line={line.winning_line} />
+                  ) : (
+                    <ReasonList reasons={line.reasons} />
+                  )}
                 </li>
               );
             })}

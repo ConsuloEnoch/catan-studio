@@ -175,6 +175,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     play_parser.add_argument("--host", default="127.0.0.1")
     play_parser.add_argument("--port", type=int, default=5001)
     play_parser.add_argument("--no-browser", action="store_true")
+    public = play_parser.add_mutually_exclusive_group()
+    public.add_argument("--public-url", help="room-only listener behind this HTTPS origin")
+    public.add_argument("--quick-tunnel", action="store_true", help="host rooms via cloudflared")
 
     lab_parser = subparsers.add_parser(_LAB, help="run a Strategy Lab experiment")
     lab_commands = lab_parser.add_subparsers(dest="lab_command", required=True)
@@ -344,6 +347,13 @@ def _run_play(args: argparse.Namespace) -> int:
     from catan_coach.engine.web import run_local_server
 
     try:
+        if args.public_url is not None or args.quick_tunnel:
+            from catan_coach.engine.public_rooms import run_public_server
+
+            run_public_server(
+                port=args.port, public_url=args.public_url, open_browser=not args.no_browser
+            )
+            return 0
         run_local_server(
             host=args.host,
             port=args.port,

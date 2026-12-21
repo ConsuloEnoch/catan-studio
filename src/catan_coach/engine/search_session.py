@@ -13,7 +13,7 @@ from catanatron.game import Game
 from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.domain.search import Budget, SearchCache, Snapshot
 from catan_coach.engine.lines import action_summaries
-from catan_coach.engine.search import refine_position
+from catan_coach.engine.search import RootPolicy, refine_position
 
 _BATCH_SIZE = 4
 _POLICY_WIDTH = 3
@@ -65,6 +65,8 @@ class _Job:
     fallback: bool
     notice: str | None
     summaries: dict[str, str]
+    policy: RootPolicy | None = None
+    version: str = ""
     snapshot: Snapshot | None = None
     running: bool = True
     thread: threading.Thread | None = None
@@ -97,6 +99,8 @@ class SearchHub:
         state_index: int,
         budget: Budget,
         fallback: bool,
+        policy: RootPolicy | None = None,
+        version: str = "",
     ) -> dict[str, object]:
         proceed = threading.Event()
         proceed.set()
@@ -114,6 +118,8 @@ class SearchHub:
                 "No trained model is available; using the vp-share Baseline." if fallback else None
             ),
             summaries=action_summaries(game),
+            policy=policy,
+            version=version,
         )
         with self._lock:
             previous = self._jobs.get(game_id)
@@ -192,7 +198,8 @@ class SearchHub:
                 rng=random.Random(),
                 stop=job.stop.is_set,
                 cache=self._cache,
-                position_id=f"{job.game_id}:{job.state_index}",
+                position_id=f"{job.game_id}:{job.state_index}:{job.version}",
+                policy=job.policy,
                 batch_size=_BATCH_SIZE,
                 max_depth=_MAX_DEPTH,
                 max_nodes=_MAX_NODES,
@@ -226,6 +233,7 @@ def _payload(job: _Job) -> dict[str, object]:
                 "win_probability": line.win_probability,
                 "loss": line.loss,
                 "visits": line.visits,
+                "winning_line": list(line.winning_line),
                 "summary": job.summaries.get(line.action, ""),
                 "reasons": [],
             }
@@ -238,6 +246,8 @@ def _payload(job: _Job) -> dict[str, object]:
         "source": snapshot.source if snapshot is not None else "immediate",
         "seat": snapshot.seat if snapshot is not None else "",
         "model": job.model_name,
+        "strategy": "gnn" if job.policy is not None else "stable",
+        "version": job.version,
         "fallback": job.fallback,
         "notice": job.notice,
         "forced": len(lines) == 1,

@@ -1,34 +1,40 @@
-import {
-  SQRT3,
-  tilePixelVector,
-  type CubeCoordinate,
-} from "../utils/coordinates";
-import { Paper } from "@mui/material";
+import { tilePixelVector, type CubeCoordinate } from "../utils/coordinates";
+import { useLocale } from "../i18n";
 
 type RobberProps = {
   center: [number, number];
   size: number;
   coordinate: CubeCoordinate;
+  moving?: boolean;
+  alerted?: boolean;
+  onDesert?: boolean;
 };
 
-export default function Robber({ center, size, coordinate }: RobberProps) {
-  const [centerX, centerY] = center;
-  const w = SQRT3 * size;
-  const [tileX, tileY] = tilePixelVector(coordinate, size, centerX, centerY);
-  const [deltaX, deltaY] = [-w / 2 + w / 8, 0];
-  const x = tileX + deltaX;
-  const y = tileY + deltaY;
+export default function Robber({
+  center,
+  size,
+  coordinate,
+  moving,
+  alerted,
+  onDesert,
+}: RobberProps) {
+  const { isZh } = useLocale();
+  const [x, y] = tilePixelVector(coordinate, size, ...center);
+  const width = size * (onDesert ? 0.93 : 0.54);
+  const label = isZh ? "强盗" : "Robber";
 
   return (
-    <Paper
-      elevation={3}
-      className="robber number-token"
+    <div
+      role="img"
+      title={label}
+      aria-label={label}
+      className={`robber${moving ? " moving" : ""}${alerted ? " alerted" : ""}`}
       style={{
-        left: x,
-        top: y,
+        width,
+        height: width,
+        left: x - width / 2 - (onDesert ? 0 : size * 0.56),
+        top: y - width / 2 + (onDesert ? 0 : size * 0.2),
       }}
-    >
-      R
-    </Paper>
+    />
   );
 }

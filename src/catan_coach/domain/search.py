@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
@@ -32,6 +32,7 @@ class Line:
     win_probability: float
     loss: float
     visits: int
+    winning_line: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +62,8 @@ class SearchState(Protocol):
 @dataclass
 class _Stats:
     prior: float
+    initial_value: float
+    winning_line: tuple[str, ...] = ()
     visits: int = 0
     total: float = 0.0
     sumsq: float = 0.0
@@ -121,6 +124,8 @@ def progressive_search(
     *,
     root_seat: str,
     prior: Sequence[tuple[str, float]],
+    priorities: Mapping[str, float] | None = None,
+    winning_lines: Mapping[str, tuple[str, ...]] | None = None,
     budget: Budget,
     clock: Callable[[], float],
     rng: random.Random,
@@ -151,7 +156,21 @@ def progressive_search(
     started = clock()
     limit = budget.seconds if budget.mode == "timed" else None
     simulation_limit = budget.simulations if budget.mode == "simulations" else None
-    stats = {action: _Stats(prior=probability) for action, probability in prior}
+    # Keep Q0 and policy P independent. Legacy callers pass Q0 through prior.
+    proofs = winning_lines or {}
+    if priorities is not None and (
+        set(priorities) != {a for a, _ in prior}
+        or any(not math.isfinite(p) or p < 0 for p in priorities.values())
+    ):
+        raise ValueError("policy must score each legal action with a finite nonnegative number")
+    stats = {
+        action: _Stats(
+            prior=probability if priorities is None else priorities[action],
+            initial_value=probability,
+            winning_line=proofs.get(action, ()),
+        )
+        for action, probability in prior
+    }
     order = tuple(action for action, _ in prior)
     root_node = _Node(actions=order, priors=dict(prior))
     nodes = 0
@@ -184,7 +203,7 @@ def progressive_search(
         horizon=1.0,
         source="immediate",
     )
-    if budget.mode == "immediate":
+    if budget.mode == "immediate" or proofs:
         return
 
     while not halted():
@@ -478,6 +497,28 @@ def _choose(
     return _best_visited_action(node), created
 
 
+def _priors(state: SearchState) -> dict[str, float] | None:
+    method = getattr(state, "priors", None)
+    if method is None:
+        return None
+    found = method()
+    if not found:
+        return None
+    return {str(name): float(value) for name, value in found.items()}
+
+
+def _expected_payoffs(
+    state: SearchState, action: str, seats: tuple[str, ...]
+) -> dict[str, float] | None:
+    method = getattr(state, "expected_payoffs", None)
+    if method is None:
+        return None
+    found = method(action, seats)
+    if not found:
+        return None
+    return {str(seat): float(value) for seat, value in found.items()}
+
+
 def _grow(
     node: _Node,
     state: SearchState,
@@ -489,6 +530,10 @@ def _grow(
         node.actions = state.actions()
     actions = node.actions
     target = min(len(actions), width)
+    if len(actions) > target and not node.priors:
+        found = _priors(state)
+        if found:
+            node.priors.update(found)
     created = 0
     expanded = set(node.children) | set(node.rolls)
     while len(expanded) < target:
@@ -524,6 +569,9 @@ def _lookahead(node: _Node, action: str, seat: str, state: SearchState) -> float
     if roll is None:
         return _reward(node.children[action][1], seat)
     if not roll.worlds:
+        expected = _expected_payoffs(state, action, (seat,))
+        if expected is not None and seat in expected:
+            return expected[seat]
         return _reward(state, seat)
     return _blend_roll(roll, (seat,))[seat]
 
@@ -546,12 +594,26 @@ def _quote(node: _Node, seats: tuple[str, ...], seat: str, state: SearchState) -
     everyone = seats if seat in seats else (*seats, seat)
     if not node.edges:
         return {name: 0.0 for name in everyone}
+    # Only siblings in the same fresh window can be evaluated together. Chance
+    # branches still use their explicit distributions and matched roll streams.
+    quotes: dict[str, dict[str, float]] = {}
+    batch = getattr(state, "batch_payoffs", None)
+    if batch is not None:
+        children = {
+            action: node.children[action][1]
+            for action, edge in node.edges.items()
+            if not edge.visits and action not in node.rolls
+        }
+        if children:
+            quotes = batch(children, everyone)
     for action, edge in node.edges.items():
         if edge.visits == 0:
-            quoted = _quoted_pay(node, action, everyone, state)
+            if action not in quotes:
+                quotes[action] = _quoted_pay(node, action, everyone, state)
             edge.visits = 1
-            edge.total = quoted.get(seat, 0.0)
-    return _quoted_pay(node, _best_visited_action(node), everyone, state)
+            edge.total = quotes[action].get(seat, 0.0)
+    best = _best_visited_action(node)
+    return quotes[best] if best in quotes else _quoted_pay(node, best, everyone, state)
 
 
 def _quoted_pay(
@@ -561,6 +623,9 @@ def _quoted_pay(
     if roll is None:
         return _payoffs(node.children[action][1], seats)
     if not roll.worlds:
+        expected = _expected_payoffs(state, action, seats)
+        if expected is not None:
+            return expected
         return _payoffs(state, seats)
     return _blend_roll(roll, seats)
 
@@ -638,16 +703,16 @@ def _reward(state: SearchState, seat: str) -> float:
 
 
 def _select(stats: dict[str, _Stats], order: tuple[str, ...], simulations: int) -> str:
+    """Prior-weighted PUCT so limited budgets search promising lines instead of label order."""
     chosen = order[0]
-    best = -1.0
-    log_n = math.log(simulations + 1)
+    best = -math.inf
+    total_prior = sum(max(0.0, stats[action].prior) for action in order)
+    sqrt_n = math.sqrt(simulations + 1)
+    count = len(order)
     for action in order:
         row = stats[action]
-        if row.visits == 0:
-            score = math.inf
-        else:
-            mean = row.total / row.visits
-            score = mean + 0.7 * math.sqrt(log_n / row.visits)
+        share = (max(0.0, row.prior) / total_prior) if total_prior > 0.0 else (1.0 / count)
+        score = _posterior(row) + share * sqrt_n / (1 + row.visits)
         if score > best or (score == best and action < chosen):
             best = score
             chosen = action
@@ -675,7 +740,7 @@ def _snapshot(
         for action in order
     ]
     best = max((probability for _, probability, _, _ in scored), default=0.0)
-    ranked = sorted(scored, key=lambda row: (-row[1], row[0]))
+    ranked = sorted(scored, key=lambda row: (not stats[row[0]].winning_line, -row[1], row[0]))
     uncertainty = ranked[0][3] if ranked else 0.0
     return Snapshot(
         source=source,
@@ -686,6 +751,7 @@ def _snapshot(
                 win_probability=probability,
                 loss=best - probability,
                 visits=visits,
+                winning_line=stats[action].winning_line,
             )
             for action, probability, visits, _ in ranked
         ),
@@ -698,9 +764,11 @@ def _snapshot(
 
 
 def _posterior(row: _Stats) -> float:
+    if row.winning_line:
+        return 1.0
     if row.visits == 0:
-        return row.prior
-    return (row.prior + row.total) / (1 + row.visits)
+        return row.initial_value
+    return (row.initial_value + row.total) / (1 + row.visits)
 
 
 def _error(row: _Stats) -> float:

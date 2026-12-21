@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
@@ -17,6 +18,8 @@ import { StateProvider, store } from "../store";
 import type { GameState } from "../utils/api.types";
 import {
   getAnalysis,
+  getCoach,
+  branchGame,
   getSearch,
   getState,
   getTimeline,
@@ -26,7 +29,6 @@ import {
   startSearch,
   stopSearch,
 } from "../utils/apiClient";
-import { dispatchSnackbar } from "../components/Snackbar";
 import { makeGameState } from "../test/fixtures";
 import GameScreen from "./GameScreen";
 
@@ -39,15 +41,14 @@ vi.mock("../utils/apiClient", () => ({
   getState: vi.fn(),
   postAction: vi.fn(),
   getAnalysis: vi.fn(),
+  getCoach: vi.fn(),
+  branchGame: vi.fn(),
   getWinProbabilities: vi.fn().mockResolvedValue(null),
   getTimeline: vi.fn().mockResolvedValue(null),
   startSearch: vi.fn(),
   getSearch: vi.fn(),
   stopSearch: vi.fn(),
   resumeSearch: vi.fn(),
-}));
-vi.mock("../components/Snackbar", () => ({
-  dispatchSnackbar: vi.fn(),
 }));
 vi.mock("notistack", () => ({
   useSnackbar: () => snackbar,
@@ -143,6 +144,7 @@ const fallbackAnalysis = {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  vi.mocked(getCoach).mockResolvedValue({gnn_available:true,version:"v2",notice:null});
   vi.mocked(getAnalysis).mockResolvedValue(fallbackAnalysis);
 });
 
@@ -194,7 +196,7 @@ test("advances a persisted bot turn and publishes the returned state", async () 
 
   expect(screen.getByTestId("state-index")).toHaveTextContent("13");
   expect(screen.getByRole("button", { name: "ROLL" })).toBeEnabled();
-  expect(dispatchSnackbar).toHaveBeenCalledOnce();
+  expect(screen.getByRole("status", {name: "Latest action"})).toHaveTextContent("End Turn");
 });
 
 test("waits for the live head after leaving a bot ply in the same replay", async () => {
@@ -378,6 +380,138 @@ test("Coach Mode ranks Actions and Challenge Mode hides them again", async () =>
   );
 });
 
+function discardState() {
+  return makeGameState({
+    current_prompt: "DISCARD",
+    current_discard_count: 2,
+    player_state: {
+      ...baseState.player_state,
+      P1_BRICK_IN_HAND: 1,
+      P1_ORE_IN_HAND: 1,
+    },
+    current_playable_actions: [
+      ["BLUE", "DISCARD_RESOURCE", "WOOD"],
+      ["BLUE", "DISCARD_RESOURCE", "BRICK"],
+      ["BLUE", "DISCARD_RESOURCE", "ORE"],
+    ],
+  });
+}
+
+test("the discard dialog lets a human prefill a complete basket and adjust it before submitting", async () => {
+  window.localStorage.setItem("catan-coach.playMode.game-123", "coach");
+  const current = discardState();
+  vi.mocked(getState).mockResolvedValue(current);
+  vi.mocked(getAnalysis).mockResolvedValue({
+    ...fallbackAnalysis,
+    discard_plan: {
+      state_index: 12,
+      required: 2,
+      combinations: 4,
+      options: [
+        {
+          discard: ["WOOD", "WOOD"],
+          keep: ["BRICK", "ORE"],
+          affords: [],
+          win_probability: 0.54,
+        },
+        {
+          discard: ["WOOD", "ORE"],
+          keep: ["BRICK", "WOOD"],
+          affords: ["road"],
+          win_probability: 0.51,
+        },
+      ],
+    },
+  });
+  renderGameScreen();
+  expect((await screen.findAllByText("4 combinations")).length).toBeGreaterThan(
+    0,
+  );
+  expect(startSearch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole("button", { name: "Plan 2" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "DISCARD" }));
+  const modal = within(await screen.findByRole("dialog"));
+  const confirm = modal.getByRole("button", { name: "Confirm" });
+  expect(confirm).toBeDisabled();
+  expect(modal.getByRole("button", { name: "Plan 2" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(modal.getByText(/Enough for a road/)).toBeVisible();
+  fireEvent.click(modal.getByRole("button", { name: "Use this plan" }));
+  expect(confirm).toBeEnabled();
+  expect(postAction).not.toHaveBeenCalled();
+  fireEvent.click(modal.getByRole("button", { name: "Discard one less Ore" }));
+  expect(confirm).toBeDisabled();
+  fireEvent.click(
+    modal.getByRole("button", { name: "Discard one more Brick" }),
+  );
+  vi.mocked(postAction)
+    .mockResolvedValueOnce({
+      ...current,
+      state_index: 13,
+      current_discard_count: 1,
+    })
+    .mockResolvedValueOnce({ ...baseState, state_index: 14 });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(postAction).toHaveBeenCalledTimes(2));
+  expect(postAction).toHaveBeenNthCalledWith(1, "game-123", 12, [
+    "BLUE",
+    "DISCARD_RESOURCE",
+    "WOOD",
+  ]);
+  expect(postAction).toHaveBeenNthCalledWith(2, "game-123", 13, [
+    "BLUE",
+    "DISCARD_RESOURCE",
+    "BRICK",
+  ]);
+});
+
+test("challenge discards remain entirely manual", async () => {
+  vi.mocked(getState).mockResolvedValue(discardState());
+  renderGameScreen();
+  fireEvent.click(await screen.findByRole("button", { name: "DISCARD" }));
+  expect(screen.queryByText("Coach discard plan")).toBeNull();
+  expect(getAnalysis).not.toHaveBeenCalled();
+  expect(startSearch).not.toHaveBeenCalled();
+  const modal = within(await screen.findByRole("dialog"));
+  fireEvent.click(modal.getByRole("button", { name: "Discard one more Ore" }));
+  expect(
+    modal.getByRole("button", { name: "Discard one more Ore" }),
+  ).toBeDisabled();
+  fireEvent.click(modal.getByRole("button", { name: "Clear" }));
+  expect(
+    modal.getByRole("button", { name: "Discard one less Ore" }),
+  ).toBeDisabled();
+  expect(postAction).not.toHaveBeenCalled();
+});
+
+test("interrupted discards refresh the server hand without resubmitting cards", async () => {
+  const current = discardState();
+  const partial = {
+    ...current,
+    state_index: 13,
+    current_discard_count: 1,
+    player_state: { ...current.player_state, P1_WOOD_IN_HAND: 1 },
+  };
+  vi.mocked(getState).mockResolvedValueOnce(current).mockResolvedValue(partial);
+  renderGameScreen();
+  fireEvent.click(await screen.findByRole("button", { name: "DISCARD" }));
+  const modal = within(await screen.findByRole("dialog"));
+  const plus = modal.getByRole("button", { name: "Discard one more Wood" });
+  fireEvent.click(plus);
+  fireEvent.click(plus);
+  vi.mocked(postAction)
+    .mockResolvedValueOnce(partial)
+    .mockRejectedValueOnce(new Error("409"));
+  fireEvent.click(modal.getByRole("button", { name: "Confirm" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("state-index")).toHaveTextContent("13"),
+  );
+  expect(postAction).toHaveBeenCalledTimes(2);
+  expect(getState).toHaveBeenCalledTimes(2);
+});
+
 test("restores Coach Mode for a game after reload", async () => {
   window.localStorage.setItem("catan-coach.playMode.game-123", "coach");
   vi.mocked(getState).mockResolvedValue(baseState);
@@ -557,6 +691,75 @@ test("stopping a continuous search keeps the latest ranking", async () => {
   ).not.toBeInTheDocument();
 });
 
+test("opening settlement disables search and locks heuristic order", async () => {
+  const openingState: typeof baseState = {
+    ...baseState,
+    state_index: 6,
+    is_initial_build_phase: true,
+    current_prompt: "BUILD_INITIAL_SETTLEMENT",
+    current_playable_actions: [
+      ["RED", "BUILD_SETTLEMENT", 44],
+      ["RED", "BUILD_SETTLEMENT", 22],
+    ],
+  };
+  vi.mocked(getState).mockResolvedValue(openingState);
+  vi.mocked(getWinProbabilities).mockResolvedValue({
+    state_index: 6,
+    model: "production-features",
+    fallback: false,
+    notice: null,
+    win_probabilities: { RED: 0.25, BLUE: 0.25, WHITE: 0.25, ORANGE: 0.25 },
+    deltas: { RED: 0, BLUE: 0, WHITE: 0, ORANGE: 0 },
+    seats: [],
+    is_opening_settlement: true,
+    opening_nodes: [
+      {
+        rank: 1,
+        node_id: 22,
+        action: "BUILD_SETTLEMENT 22",
+        summary: "9 brick · 6 sheep · 3 wheat",
+        win_probability: 0.25,
+        loss: 0.07,
+        pips: 11,
+        resources: ["BRICK", "SHEEP", "WHEAT"],
+        port: null,
+      },
+      {
+        rank: 2,
+        node_id: 44,
+        action: "BUILD_SETTLEMENT 44",
+        summary: "10 sheep",
+        win_probability: 0.32,
+        loss: 0,
+        pips: 3,
+        resources: ["SHEEP"],
+        port: null,
+      },
+    ],
+  });
+  vi.mocked(getAnalysis).mockResolvedValue({
+    seat: "RED",
+    model: "production-features",
+    fallback: false,
+    notice: null,
+    forced: false,
+    actions: [
+      { action: "BUILD_SETTLEMENT 22", win_probability: 0.25, loss: 0.07, reasons: [] },
+      { action: "BUILD_SETTLEMENT 44", win_probability: 0.32, loss: 0, reasons: [] },
+    ],
+  });
+
+  renderGameScreen();
+  await screen.findAllByRole("switch", { name: "Coach Mode" });
+  fireEvent.click(coachModeSwitch());
+
+  expect(await screen.findAllByText("Opening heuristic ranking")).not.toHaveLength(0);
+  expect(startSearch).not.toHaveBeenCalled();
+  const items = screen.getAllByRole("listitem");
+  expect(items[0]).toHaveTextContent("11 pips");
+  expect(screen.queryByText(/pts behind best/)).not.toBeInTheDocument();
+});
+
 test("a human Action cancels the search for the previous Position", async () => {
   vi.mocked(startSearch).mockResolvedValue(searching);
   vi.mocked(getSearch).mockResolvedValue({ ...searching, running: false });
@@ -625,4 +828,124 @@ test("Presentation Delay stays a visual pause while search keeps digging", async
       expect.objectContaining({ mode: "continuous" }),
     ),
   );
+});
+
+test("switching analysis cancels stale work, keeps the opponent and shows all winning lines", async () => {
+  const position = makeGameState({
+    colors: ["RED", "BLUE", "WHITE", "ORANGE"],
+    bot_colors: ["RED", "WHITE", "ORANGE"],
+    gnn_supported: true,
+  });
+  vi.mocked(getState).mockResolvedValue(position);
+  window.localStorage.setItem("catan-coach.playMode.game-123", "coach");
+  const old = deferred<typeof fallbackAnalysis>();
+  vi.mocked(getAnalysis).mockImplementationOnce(() => old.promise);
+  const win = "MARITIME_TRADE ('SHEEP', 'SHEEP', None, None, 'BRICK')";
+  vi.mocked(startSearch)
+    .mockResolvedValueOnce({ ...searching, running: false })
+    .mockResolvedValueOnce({
+      ...searching,
+      job_id: "new",
+      strategy: "gnn",
+      running: false,
+      lines: [
+        {
+          action: win,
+          winning_line: [win, "BUILD_ROAD (29, 30)"],
+          win_probability: 1,
+          loss: 0,
+          reasons: [],
+          visits: 0,
+        },
+        {
+          action: "BUILD_CITY 25",
+          winning_line: ["BUILD_CITY 25"],
+          win_probability: 1,
+          loss: 0,
+          reasons: [],
+          visits: 0,
+        },
+      ],
+    });
+  renderGameScreen();
+  await waitFor(() => expect(startSearch).toHaveBeenCalledTimes(1));
+  fireEvent.click(
+    (await screen.findAllByRole("button", { name: "GNN preview" }))[0],
+  );
+  await waitFor(() =>
+    expect(startSearch).toHaveBeenCalledWith(
+      "game-123",
+      expect.objectContaining({ strategy: "gnn", state_index: 12 }),
+    ),
+  );
+  expect(getAnalysis).toHaveBeenCalledWith("game-123", 12, "gnn");
+  expect(stopSearch).toHaveBeenCalledWith("game-123", "job-1", {
+    cancel: true,
+  });
+  await act(async () => old.resolve(fallbackAnalysis));
+  const panel = within(
+    screen.getAllByRole("region", { name: "Live Analysis" })[0],
+  );
+  expect(panel.getAllByText("Verified win this turn")).toHaveLength(2);
+  expect(panel.getByText(/Road 29–30/)).toBeInTheDocument();
+  expect(screen.queryByText("40.0%")).not.toBeInTheDocument();
+  expect(postAction).not.toHaveBeenCalled();
+});
+
+test("coach hides the action menu and skips analysis on a bot turn", async () => {
+  window.localStorage.setItem("catan-coach.playMode.game-123", "coach");
+  vi.mocked(getState).mockResolvedValue(
+    makeGameState({ current_color: "RED", current_playable_actions: [] }),
+  );
+  vi.mocked(postAction).mockImplementationOnce(() => new Promise(() => {}));
+  renderGameScreen();
+  expect(
+    await screen.findAllByText(/Only public information/),
+  ).not.toHaveLength(0);
+  expect(getAnalysis).not.toHaveBeenCalled();
+  expect(startSearch).not.toHaveBeenCalled();
+  expect(postAction).toHaveBeenCalledTimes(1);
+});
+
+test("a missing opponent version offers an explicit stable branch, not another bot tick", async () => {
+  vi.mocked(getState).mockResolvedValue(
+    makeGameState({ current_color: "RED" }),
+  );
+  vi.mocked(postAction).mockResolvedValueOnce(
+    makeGameState({ current_color: "RED", version_available: false }),
+  );
+  vi.mocked(branchGame).mockImplementationOnce(() => new Promise(() => {}));
+  renderGameScreen();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Branch with stable model" }),
+  );
+  expect(branchGame).toHaveBeenCalledWith("game-123", 12, true);
+  expect(postAction).toHaveBeenCalledTimes(1);
+});
+
+test("a stale installed GNN fails visibly and can be switched back to stable", async () => {
+  const position = makeGameState({
+    colors: ["RED", "BLUE", "WHITE", "ORANGE"],
+    bot_colors: ["RED", "WHITE", "ORANGE"],
+    gnn_supported: true,
+  });
+  vi.mocked(getState).mockResolvedValue(position);
+  window.localStorage.setItem("catan-coach.playMode.game-123", "coach");
+  vi.mocked(startSearch).mockRejectedValue(new Error("policy not found"));
+  vi.mocked(getAnalysis).mockImplementation(async (_, __, strategy) => {
+    if (strategy === "gnn") throw new Error("policy not found");
+    return fallbackAnalysis;
+  });
+  renderGameScreen();
+  const picker = (
+    await screen.findAllByRole("button", { name: "GNN preview" })
+  )[0];
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  expect(
+    await screen.findAllByText(/GNN analysis unavailable/),
+  ).not.toHaveLength(0);
+  fireEvent.click(screen.getAllByRole("button", { name: "Stable" })[0]);
+  expect(await screen.findAllByText("Roll")).not.toHaveLength(0);
+  expect(postAction).not.toHaveBeenCalled();
 });

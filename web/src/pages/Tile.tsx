@@ -1,143 +1,111 @@
 import cn from "classnames";
-import Paper from "@mui/material/Paper";
+import CircleIcon from "@mui/icons-material/Circle";
 
-import "./Tile.scss";
-import brickTile from "../assets/tile_brick.svg";
-import desertTile from "../assets/tile_desert.svg";
-import grainTile from "../assets/tile_wheat.svg";
-import lumberTile from "../assets/tile_wood.svg";
-import oreTile from "../assets/tile_ore.svg";
-import woolTile from "../assets/tile_sheep.svg";
-import maritimeTile from "../assets/tile_maritime.svg";
+import { portLabel, resourceName, useLocale } from "../i18n";
+import CardArt from "../components/CardArt";
 import { SQRT3, tilePixelVector } from "../utils/coordinates";
-import {
-  type Direction,
-  type ResourceCard,
-  type Tile,
-  type TileCoordinate,
-} from "../utils/api.types";
+import { portGeometry } from "../utils/boardLayout";
+import type { ResourceCard, Tile, TileCoordinate } from "../utils/api.types";
+import "./Tile.scss";
 
-type NumberTokenProps = {
-  number: number;
-  className?: string;
-  style?: Partial<React.CSSProperties>;
-  flashing?: boolean;
-};
+export function numberToPips(n: number) {
+  // Number of outcomes for two d6, excluding seven (never a production tile).
+  return Number.isInteger(n) && n >= 2 && n <= 12 && n !== 7
+    ? 6 - Math.abs(7 - n)
+    : 0;
+}
 
 export function NumberToken({
   number,
-  className,
-  style,
   flashing,
-}: NumberTokenProps) {
+}: {
+  number: number;
+  flashing?: boolean;
+}) {
+  const pips = numberToPips(number);
+  const { isZh } = useLocale();
   return (
-    <Paper
-      elevation={3}
-      className={cn("number-token", className, {
-        flashing: flashing,
+    <div
+      className={cn("number-token", {
+        flashing,
         "number-token-red": number === 6 || number === 8,
       })}
-      style={style}
     >
-      <div>{number}</div>
-      <div className="pips">{numberToPips(number)}</div>
-    </Paper>
+      <span>{number}</span>
+      <span
+        className="pips"
+        role="img"
+        aria-label={isZh ? `${pips} 个概率点` : `${pips} pips`}
+      >
+        {Array.from({ length: pips }, (_, i) => (
+          <CircleIcon key={i} />
+        ))}
+      </span>
+    </div>
   );
 }
 
-const numberToPips = (number: number) => {
-  switch (number) {
-    case 2:
-    case 12:
-      return "•";
-    case 3:
-    case 11:
-      return "••";
-    case 4:
-    case 10:
-      return "•••";
-    case 5:
-    case 9:
-      return "••••";
-    case 6:
-    case 8:
-      return "•••••";
-    default:
-      return "";
-  }
-};
-
-const RESOURCES: { [K in ResourceCard]: string } = {
-  BRICK: brickTile,
-  SHEEP: woolTile,
-  ORE: oreTile,
-  WOOD: lumberTile,
-  WHEAT: grainTile,
-} as const;
-
-const calculatePortPosition = (
-  direction: Direction,
-  size: number,
-): { x: number; y: number } => {
-  let x = 0;
-  let y = 0;
-  if (direction.includes("SOUTH")) {
-    y += size / 3;
-  } else if (direction.includes("NORTH")) {
-    y -= size / 3;
-  }
-  if (direction.includes("WEST")) {
-    x -= size / 4;
-    if (direction === "WEST") {
-      x = -size / 3;
-    }
-  } else if (direction.includes("EAST")) {
-    x += size / 4;
-    if (direction === "EAST") {
-      x = size / 3;
-    }
-  }
-  return { x, y };
-};
-
-const Port = ({
-  resource,
-  style,
+function Port({
+  tile,
+  size,
 }: {
-  resource: ResourceCard | null;
-  style: Partial<React.CSSProperties>;
-}) => {
-  let ratio;
-  let tile;
-  if (resource !== null && resource in RESOURCES) {
-    ratio = "2:1";
-    tile = RESOURCES[resource];
-  } else {
-    ratio = "3:1";
-    tile = maritimeTile;
-  }
-
+  tile: Extract<Tile, { type: "PORT" }>;
+  size: number;
+}) {
+  const { locale } = useLocale();
+  const geometry = portGeometry(tile.direction, size);
+  if (!geometry) return null;
+  const { x, y, ends } = geometry;
+  const resource = tile.resource;
+  const label = portLabel(resource ? `2:1:${resource}` : "3:1", locale);
   return (
-    <div
-      className="port"
-      style={{
-        ...style,
-        backgroundImage: `url("${tile}")`,
-        height: 60,
-        backgroundSize: "contain",
-        width: 52,
-        backgroundRepeat: "no-repeat",
-      }}
-    >
-      {ratio}
-    </div>
+    <>
+      {ends.map(([ex, ey], i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="port-pier"
+          style={{
+            left: (SQRT3 * size) / 2 + x,
+            top: size + y,
+            width: Math.hypot(ex - x, ey - y),
+            transform: `translateY(-50%) rotate(${Math.atan2(ey - y, ex - x)}rad)`,
+          }}
+        />
+      ))}
+      <div
+        className="port"
+        data-resource={resource ?? "ANY"}
+        role="img"
+        title={label}
+        aria-label={label}
+        style={{ transform: `translate(${x}px, ${y}px)` }}
+      >
+        {resource ? (
+          <CardArt face={resource} />
+        ) : (
+          <span className="port-ship" />
+        )}
+        <b>{resource ? "2:1" : "3:1"}</b>
+      </div>
+    </>
   );
+}
+
+const terrain: Record<ResourceCard | "DESERT", string> = {
+  WOOD: "0% 0%",
+  BRICK: "50% 0%",
+  SHEEP: "100% 0%",
+  WHEAT: "0% 100%",
+  ORE: "50% 100%",
+  DESERT: "100% 100%",
 };
 
 type TileProps = {
   center: [number, number];
   coordinate: TileCoordinate;
   tile: Tile;
+  effect?: "rolled" | "blocked" | "raided";
   size: number;
   onClick?: React.MouseEventHandler<HTMLDivElement>;
   flashing: boolean;
@@ -148,43 +116,48 @@ export default function Tile({
   center,
   coordinate,
   tile,
+  effect,
   size,
   onClick,
   flashing,
   spotlight = false,
 }: TileProps) {
+  const { locale, isZh } = useLocale();
   const w = SQRT3 * size;
   const h = 2 * size;
-  const [centerX, centerY] = center;
-  const [x, y] = tilePixelVector(coordinate, size, centerX, centerY);
-
-  let contents;
-  let resourceTile;
-  if (tile.type === "RESOURCE_TILE") {
-    contents = <NumberToken number={tile.number} flashing={flashing} />;
-    resourceTile = RESOURCES[tile.resource];
-  } else if (tile.type === "DESERT") {
-    resourceTile = desertTile;
-  } else if (tile.type === "PORT") {
-    const { x, y } = calculatePortPosition(tile.direction, size);
-    contents = <Port resource={tile.resource} style={{ left: x, top: y }} />;
-  }
-
+  const [x, y] = tilePixelVector(coordinate, size, ...center);
+  const land = tile.type === "RESOURCE_TILE" || tile.type === "DESERT";
+  const surface = tile.type === "RESOURCE_TILE" ? tile.resource : "DESERT";
+  const title =
+    tile.type === "RESOURCE_TILE"
+      ? `${resourceName(tile.resource, locale)} · ${tile.number}`
+      : tile.type === "DESERT"
+        ? isZh
+          ? "沙漠"
+          : "Desert"
+        : undefined;
   return (
     <div
-      key={coordinate.join(",")}
-      className={cn("tile", { spotlight })}
-      style={{
-        left: x - w / 2,
-        top: y - h / 2,
-        width: w,
-        height: h,
-        backgroundImage: `url("${resourceTile}")`,
-        backgroundSize: "contain",
-      }}
-      onClick={onClick}
+      className={cn("tile", effect, {
+        land,
+        spotlight,
+        "selectable-tile": flashing && land,
+      })}
+      data-coordinate={coordinate.join(",")}
+      title={title}
+      style={{ left: x - w / 2, top: y - h / 2, width: w, height: h }}
+      onClick={land ? onClick : undefined}
     >
-      {contents}
+      {land && (
+        <span
+          className="terrain"
+          style={{ backgroundPosition: terrain[surface] }}
+        />
+      )}
+      {tile.type === "RESOURCE_TILE" && (
+        <NumberToken number={tile.number} flashing={flashing} />
+      )}
+      {tile.type === "PORT" && <Port tile={tile} size={size} />}
     </div>
   );
 }

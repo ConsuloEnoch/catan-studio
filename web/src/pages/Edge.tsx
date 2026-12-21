@@ -13,16 +13,19 @@ function Road({ color }: { color: Color }) {
 
 export type EdgeId = `${number},${number}`;
 
-export const toEdgeId = (id: [number, number]): EdgeId => `${id[0]},${id[1]}`;
+export const toEdgeId = ([a, b]: [number, number]): EdgeId =>
+  a < b ? `${a},${b}` : `${b},${a}`;
 
 type EdgeProps = {
-  id: `${number},${number}`;
+  id?: EdgeId;
   center: [number, number];
   coordinate: CubeCoordinate;
   size: number;
   direction: Direction;
   color: Color | null;
   flashing: boolean;
+  playable?: boolean;
+  landed?: boolean;
   spotlight?: boolean;
   onClick: React.MouseEventHandler;
 };
@@ -35,6 +38,8 @@ export default function Edge({
   direction,
   color,
   flashing,
+  playable,
+  landed,
   spotlight = false,
   onClick,
 }: EdgeProps) {
@@ -45,7 +50,23 @@ export default function Edge({
   return (
     <div
       id={id}
-      className={"edge " + direction}
+      className={cn("edge", direction, {
+        "build-target": playable,
+        "fresh-build": landed,
+      })}
+      role={playable ? "button" : undefined}
+      aria-label={playable ? id : undefined}
+      tabIndex={playable ? 0 : undefined}
+      onKeyDown={
+        playable
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                event.currentTarget.click();
+              }
+            }
+          : undefined
+      }
       style={{
         left: tileX,
         top: tileY,

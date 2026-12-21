@@ -57,7 +57,10 @@
 }
 
 .res-dot-pill {
-  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px 1px 1px;
   border-radius: 6px;
   font-size: 0.66rem;
   font-weight: 700;

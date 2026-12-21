@@ -36,6 +36,7 @@ class ReviewedDecision:
     loss: float
     reasons: tuple[Contribution, ...]
     grade: Grade
+    winning_line: tuple[str, ...] = ()
 
 
 def grade_loss(loss: float) -> Grade:
@@ -72,7 +73,7 @@ def review_decisions(
             raise ValueError(
                 f"played Action {decision.played.label} is not legal at ply {decision.ply}"
             )
-        best = analysis.ranked[0]
+        best = played if played.winning_line else analysis.ranked[0]
         reviewed.append(
             ReviewedDecision(
                 ply=decision.ply,
@@ -83,6 +84,7 @@ def review_decisions(
                 loss=played.loss,
                 reasons=played.reasons,
                 grade=grade_loss(played.loss),
+                winning_line=best.winning_line,
             )
         )
     return tuple(reviewed)

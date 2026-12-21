@@ -13,6 +13,7 @@ from collections.abc import Sequence
 
 import numpy as np
 from catanatron.game import Game
+from catanatron.models.enums import Action as EngineAction
 from catanatron.models.enums import ActionPrompt, ActionType
 from catanatron.models.player import Color
 from catanatron.state_functions import player_freqdeck_add, player_freqdeck_subtract
@@ -28,16 +29,24 @@ from catan_coach.domain.position import Action
 from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.engine.features import feature_vector
 from catan_coach.engine.position import EnginePosition, _copy_without_sharing_rng, action_label
+from catan_coach.engine.tactical_solver import winning_lines
 from catan_coach.engine.trades import listed_actions
 
 
-def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
+def rank_resolved(
+    game: Game,
+    model: WinProbabilityModel,
+    *,
+    explain: bool = True,
+    expand_knight: bool = True,
+) -> Analysis:
     """One-ply Analysis, with offers and replies scored on the resolved hands."""
-    base = analyze(EnginePosition(game), model)
+    base = analyze(EnginePosition(game), model, explain=explain)
     win_probabilities = {row.action.label: row.win_probability for row in base.ranked}
     reasons = {row.action.label: row.reasons for row in base.ranked}
     color = game.state.current_color()
-    offers = [a for a in listed_actions(game) if a.action_type == ActionType.OFFER_TRADE]
+    actions = listed_actions(game)
+    offers = [a for a in actions if a.action_type == ActionType.OFFER_TRADE]
     if offers:
         matrix = np.vstack(
             [
@@ -48,7 +57,7 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
                 for offer in offers
             ]
         )
-        explanations = _explain(model, matrix)
+        explanations = _explain(model, matrix) if explain else tuple(() for _ in offers)
         for offer, probability, explanation in zip(
             offers, model.predict(matrix), explanations, strict=True
         ):
@@ -56,7 +65,17 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
             win_probabilities[label] = float(probability)
             reasons[label] = explanation
     if game.state.current_prompt == ActionPrompt.DECIDE_TRADE:
-        _score_reply(game, model, color, win_probabilities, reasons)
+        _score_reply(game, model, color, win_probabilities, reasons, explain=explain)
+    # The internal search prior asks for a single ply. Its terminal branches
+    # already have exact payoffs and should not run another nested search.
+    wins = winning_lines(game) if expand_knight else {}
+    for label in wins:
+        win_probabilities[label] = 1.0
+        reasons[label] = ()
+    if expand_knight:
+        _expand_knight_actions(
+            game, model, color, actions, win_probabilities, reasons, explain=explain
+        )
     best = max(win_probabilities.values())
     ranked = tuple(
         sorted(
@@ -66,10 +85,13 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
                     probability,
                     best - probability,
                     reasons.get(label, ()),
+                    wins.get(label, ()),
                 )
                 for label, probability in win_probabilities.items()
             ),
             key=lambda row: (
+                not row.winning_line,
+                len(row.winning_line),
                 -row.win_probability,
                 row.action.label.startswith("ACCEPT_TRADE"),
                 row.action.label,
@@ -77,6 +99,33 @@ def rank_resolved(game: Game, model: WinProbabilityModel) -> Analysis:
         )
     )
     return Analysis(seat=base.seat, ranked=tuple(ranked))
+
+
+def _expand_knight_actions(
+    game: Game,
+    model: WinProbabilityModel,
+    color: Color,
+    actions: Sequence[EngineAction],
+    win_probabilities: dict[str, float],
+    reasons: dict[str, tuple[Contribution, ...]],
+    *,
+    explain: bool,
+) -> None:
+    for action in actions:
+        if action.action_type != ActionType.PLAY_KNIGHT_CARD:
+            continue
+        label = action_label(action)
+        clone = _copy_without_sharing_rng(game)
+        clone.execute(action)
+        if clone.winning_color() == color:
+            win_probabilities[label] = 1.0
+            continue
+        if not clone.playable_actions:
+            continue
+        follow_up = analyze(EnginePosition(clone), model, explain=explain)
+        best = follow_up.ranked[0]
+        win_probabilities[label] = best.win_probability
+        reasons[label] = best.reasons
 
 
 def reply_helps(game: Game, model: WinProbabilityModel) -> bool:
@@ -98,6 +147,8 @@ def _score_reply(
     color: Color,
     win_probabilities: dict[str, float],
     reasons: dict[str, tuple[Contribution, ...]],
+    *,
+    explain: bool = True,
 ) -> None:
     accept_label = None
     reject_label = None
@@ -111,14 +162,17 @@ def _score_reply(
     proposer = game.state.colors[game.state.current_turn_index]
     trade = game.state.current_trade
     resolved, explanation = _evaluation(
-        _with_exchange(game, proposer, trade[:5], color, trade[5:10]), model, color
+        _with_exchange(game, proposer, trade[:5], color, trade[5:10]),
+        model,
+        color,
+        explain=explain,
     )
     reasons[accept_label] = explanation
     win_probabilities[accept_label] = resolved
 
 
 def _probability(game: Game, model: WinProbabilityModel, color: Color) -> float:
-    probability, _ = _evaluation(game, model, color)
+    probability, _ = _evaluation(game, model, color, explain=False)
     return probability
 
 
@@ -126,9 +180,12 @@ def _evaluation(
     game: Game,
     model: WinProbabilityModel,
     color: Color,
+    *,
+    explain: bool = True,
 ) -> tuple[float, tuple[Contribution, ...]]:
     matrix = feature_vector(game, color).reshape(1, -1)
-    return float(model.predict(matrix)[0]), _explain(model, matrix)[0]
+    explanation = _explain(model, matrix)[0] if explain else ()
+    return float(model.predict(matrix)[0]), explanation
 
 
 def _explain(

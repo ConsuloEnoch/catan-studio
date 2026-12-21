@@ -1,0 +1,157 @@
+@use "../variables.scss";
+
+.discard-advice,
+.dev-estimates {
+  padding: 12px;
+  border: 1px solid variables.$border-gold;
+  background:
+    linear-gradient(120deg, rgba(224, 179, 84, 0.07), transparent),
+    variables.$bg-panel-solid;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  color: variables.$text-primary;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  p {
+    margin: 6px 0 0;
+    color: variables.$text-secondary;
+  }
+}
+.discard-advice {
+  display: grid;
+  gap: 10px;
+  &__title,
+  &__foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    justify-content: space-between;
+    color: variables.$text-secondary;
+    font-size: 0.74rem;
+    strong {
+      font-size: 0.88rem;
+      color: variables.$gold-bright;
+    }
+  }
+  button {
+    color: variables.$text-secondary;
+    cursor: pointer;
+    border: 0;
+    border-radius: 7px;
+    font: inherit;
+    font-weight: 600;
+    background: transparent;
+    padding: 7px 10px;
+    &:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid variables.$gold-bright;
+      outline-offset: 2px;
+    }
+  }
+  &__choices {
+    display: flex;
+    background: variables.$bg-abyss;
+    border-radius: 8px;
+    padding: 3px;
+    button {
+      flex: 1;
+      padding: 5px 4px;
+      &:hover {
+        color: variables.$text-primary;
+      }
+      &[aria-pressed="true"] {
+        background: rgba(224, 179, 84, 0.18);
+        color: variables.$gold-bright;
+      }
+    }
+  }
+  &__line {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    b {
+      color: variables.$coral;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    &.is-keep {
+      margin-top: 7px;
+      b {
+        color: variables.$emerald;
+      }
+    }
+  }
+  .discard-advice__reason {
+    font-size: 0.75rem;
+  }
+  &__foot {
+    border-top: 1px solid variables.$border-subtle;
+    padding-top: 8px;
+    .discard-advice__apply {
+      color: variables.$gold-ink;
+      background: variables.$gold-bright;
+      &:hover {
+        background: #ffdb91;
+      }
+    }
+  }
+}
+.resource-bundle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  span {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 4px;
+  }
+}
+.dev-estimates i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.dev-estimates {
+  font-size: 0.75rem;
+  border-color: variables.$border-subtle;
+  padding: 8px 10px;
+  background: variables.$bg-glass;
+  summary {
+    cursor: pointer;
+    color: variables.$gold-bright;
+    font-weight: 600;
+  }
+  &__seat {
+    border-top: 1px solid variables.$border-subtle;
+    padding-top: 7px;
+    margin-top: 8px;
+  }
+  i {
+    margin-right: 6px;
+    border-radius: 50%;
+  }
+  dl {
+    margin: 5px 0 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 16px;
+  }
+  dl div {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  dt {
+    color: variables.$text-secondary;
+  }
+  dd {
+    margin: 0;
+  }
+}

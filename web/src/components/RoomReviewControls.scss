@@ -1,0 +1,113 @@
+@use "../variables" as v;
+
+.room-review-model {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid v.$border-gold;
+  border-radius: 12px;
+  background: rgba(v.$gold, 0.045);
+  > b {
+    color: v.$gold-bright;
+  }
+  .room-model-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    > span {
+      color: v.$text-secondary;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  .studio-action-btn {
+    min-height: 32px;
+    font-size: 0.8rem;
+  }
+  progress {
+    width: 100%;
+    height: 6px;
+    accent-color: v.$gold;
+  }
+  p[role="alert"] {
+    color: v.$coral;
+  }
+}
+
+.room-model-dialog {
+  p,
+  small {
+    color: v.$text-secondary;
+    line-height: 1.55;
+  }
+  p {
+    font-size: 0.86rem;
+    margin: 0;
+  }
+  .MuiDialogActions-root {
+    padding: 8px 22px 16px;
+  }
+  .MuiDialogActions-root button {
+    min-height: 42px;
+  }
+  .room-model-options,
+  .room-model-history {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0 20px;
+    button {
+      border: 1px solid v.$border-subtle;
+      border-radius: 10px;
+      background: v.$bg-glass;
+      display: flex;
+      text-align: left;
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.88rem;
+      color: v.$text-primary;
+      padding: 11px 12px;
+      &:disabled {
+        cursor: default;
+        color: v.$text-muted;
+        background: transparent;
+      }
+      &[aria-pressed="true"],
+      &:hover:not(:disabled) {
+        border-color: v.$gold;
+        color: v.$gold-bright;
+        background: rgba(v.$gold, 0.08);
+      }
+    }
+    small {
+      display: block;
+      font-size: 0.78rem;
+    }
+  }
+  .room-model-history {
+    border-top: 1px solid v.$border-subtle;
+    padding-top: 12px;
+    margin-bottom: 0;
+    font-size: 0.85rem;
+    button {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+    b {
+      color: v.$gold-bright;
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 500px) {
+    .MuiDialog-paper {
+      margin: 12px;
+      width: calc(100% - 24px);
+    }
+    .MuiDialogContent-root {
+      padding-inline: 16px;
+    }
+  }
+}

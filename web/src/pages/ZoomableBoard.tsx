@@ -1,20 +1,32 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
+import {
+  memo,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  TransformWrapper,
+  TransformComponent,
+  useControls,
+} from "react-zoom-pan-pinch";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import CenterFocusStrongRoundedIcon from "@mui/icons-material/CenterFocusStrongRounded";
+import { useLocale } from "../i18n";
 import memoize from "fast-memoize";
-import { useMediaQuery, useTheme } from "@mui/material";
-
-import useWindowSize from "../utils/useWindowSize";
+import { toEdgeId } from "./Edge";
 
 import "./Board.scss";
 import { store } from "../store";
 import { isPlayersTurn } from "../utils/stateUtils";
-import { postAction } from "../utils/apiClient";
+import { usePlayAction } from "../hooks/usePlayAction";
 import type { CatanState } from "../store";
 import { useParams } from "react-router-dom";
-import ACTIONS from "../actions";
 import Board from "./Board";
 import type {
   GameAction,
+  GameState,
   MoveRobberAction,
   OpeningNodeScore,
   TileCoordinate,
@@ -22,6 +34,29 @@ import type {
 import { robberActionsForTile } from "../utils/robber";
 import RobberChoice from "../components/RobberChoice";
 import type { BoardHighlight } from "../utils/boardTarget";
+
+function ZoomButtons() {
+  const { zoomIn, resetTransform } = useControls();
+  const { isZh } = useLocale();
+  return (
+    <div className="board-zoom">
+      <button
+        type="button"
+        aria-label={isZh ? "放大棋盘" : "Zoom in"}
+        onClick={() => zoomIn(0.4, 120)}
+      >
+        <AddRoundedIcon fontSize="small" />
+      </button>
+      <button
+        type="button"
+        aria-label={isZh ? "还原棋盘" : "Reset zoom"}
+        onClick={() => resetTransform(120)}
+      >
+        <CenterFocusStrongRoundedIcon fontSize="small" />
+      </button>
+    </div>
+  );
+}
 
 function buildNodeActions(state: CatanState) {
   if (!state.gameState) throw new Error("GameState is not ready!");
@@ -61,25 +96,21 @@ function buildEdgeActions(state: CatanState) {
   }
 
   const edgeActions: Record<`${number},${number}`, GameAction> = {};
-  const inInitialBuildPhase = state.gameState.is_initial_build_phase;
-  if (inInitialBuildPhase) {
-    state.gameState.current_playable_actions
-      .filter((action) => action[1] === "BUILD_ROAD")
-      .forEach((action) => {
-        edgeActions[`${action[2][0]},${action[2][1]}`] = action;
-      });
-  } else if (state.isBuildingRoad || state.isRoadBuilding) {
-    state.gameState.current_playable_actions
-      .filter((action) => action[1] === "BUILD_ROAD")
-      .forEach((action) => {
-        edgeActions[`${action[2][0]},${action[2][1]}`] = action;
-      });
+  if (
+    state.gameState.is_initial_build_phase ||
+    state.isBuildingRoad ||
+    state.isRoadBuilding
+  ) {
+    for (const action of state.gameState.current_playable_actions) {
+      if (action[1] === "BUILD_ROAD") edgeActions[toEdgeId(action[2])] = action;
+    }
   }
   return edgeActions;
 }
 
 type ZoomableBoardProps = {
   replayMode: boolean;
+  replayState?: GameState;
   highlight?: BoardHighlight;
   hasRightDrawer?: boolean;
   bottomInset?: number;
@@ -87,44 +118,43 @@ type ZoomableBoardProps = {
   onHoverNode?: (nodeId: number | null) => void;
 };
 
-export default function ZoomableBoard({
+function ZoomableBoard({
   replayMode,
+  replayState,
   highlight,
-  hasRightDrawer = false,
-  bottomInset = 136,
   openingNodes,
   onHoverNode,
 }: ZoomableBoardProps) {
   const { gameId } = useParams();
-  const { state, dispatch } = useContext(store);
-  const { width, height } = useWindowSize();
+  const { state } = useContext(store);
+  const play = usePlayAction();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-  const theme = useTheme();
-  const desktop = useMediaQuery(theme.breakpoints.up("md"));
-  const wide = useMediaQuery(theme.breakpoints.up("lg"));
-  const leftInset = desktop ? 272 : 0;
-  const rightInset = wide && (replayMode || hasRightDrawer) ? 356 : 0;
-  const [show, setShow] = useState(false);
+  const [boxSize, setBoxSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [robberChoices, setRobberChoices] = useState<MoveRobberAction[] | null>(
     null,
   );
-  const gameState = state.gameState;
+  const gameState = replayState ?? state.gameState;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const measure = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 40 && rect.height > 40) {
-        setBoxSize({ width: rect.width, height: rect.height });
+        setBoxSize((previous) =>
+          previous?.width === rect.width && previous.height === rect.height
+            ? previous
+            : { width: rect.width, height: rect.height },
+        );
       }
     };
     measure();
     if (typeof ResizeObserver === "undefined") {
-      return;
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
     }
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -134,36 +164,22 @@ export default function ZoomableBoard({
   if (!gameState) throw new Error("GameState is not ready!");
   if (!gameId) throw new Error("expecting gameId in URL");
 
-  const buildOnNodeClick = useCallback(
-    memoize((_id, action) => async () => {
-      if (action) {
-        const next = await postAction(gameId, gameState.state_index, action);
-        dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-      }
+  const buildOnClick = useCallback(
+    memoize((_id, action) => () => {
+      if (action) void play(action);
     }),
-    [gameId, gameState.state_index, dispatch],
-  );
-  const buildOnEdgeClick = useCallback(
-    memoize((_id, action) => async () => {
-      if (action) {
-        const next = await postAction(gameId, gameState.state_index, action);
-        dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-      }
-    }),
-    [gameId, gameState.state_index, dispatch],
+    [play],
   );
   const playRobber = useCallback(
     (action: MoveRobberAction) => {
       setRobberChoices(null);
-      postAction(gameId, gameState.state_index, action).then((next) => {
-        dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-      });
+      void play(action);
     },
-    [dispatch, gameId, gameState.state_index],
+    [play],
   );
   const handleTileClick = useCallback(
     (coordinate: TileCoordinate) => {
-      if (!state.isMovingRobber) {
+      if (replayMode || !state.isMovingRobber) {
         return;
       }
       const matches = robberActionsForTile(
@@ -176,7 +192,12 @@ export default function ZoomableBoard({
         playRobber(matches[0]);
       }
     },
-    [gameState.current_playable_actions, playRobber, state.isMovingRobber],
+    [
+      gameState.current_playable_actions,
+      playRobber,
+      state.isMovingRobber,
+      replayMode,
+    ],
   );
 
   const nodeActions = replayMode ? {} : buildNodeActions(state);
@@ -189,44 +210,40 @@ export default function ZoomableBoard({
       : [],
   );
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setShow(true);
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  if (!width || !height) return null;
-
-  const boardW = boxSize ? boxSize.width : Math.max(240, width - leftInset - rightInset);
-  const boardH = boxSize ? boxSize.height : Math.max(200, height - 58 - bottomInset);
-
   return (
-    <TransformWrapper minScale={0.65} maxScale={2.4}>
+    <TransformWrapper
+      minScale={1}
+      maxScale={3}
+      panning={{ excluded: ["build-target"], velocityDisabled: true }}
+      doubleClick={{ disabled: true }}
+    >
       <div className="board-container" ref={containerRef}>
         <TransformComponent>
-          <Board
-            width={boardW}
-            height={boardH}
-            buildOnNodeClick={buildOnNodeClick}
-            buildOnEdgeClick={buildOnEdgeClick}
-            handleTileClick={handleTileClick}
-            nodeActions={nodeActions}
-            edgeActions={edgeActions}
-            replayMode={replayMode}
-            show={show}
-            gameState={gameState}
-            leftInset={0}
-            rightInset={0}
-            topInset={0}
-            bottomInset={0}
-            isMovingRobber={state.isMovingRobber}
-            robberCoordinates={robberCoordinates}
-            highlight={highlight}
-            openingNodes={openingNodes}
-            onHoverNode={onHoverNode}
-          />
+          {boxSize && (
+            <Board
+              width={boxSize.width}
+              height={boxSize.height}
+              buildOnNodeClick={buildOnClick}
+              buildOnEdgeClick={buildOnClick}
+              handleTileClick={handleTileClick}
+              nodeActions={nodeActions}
+              edgeActions={edgeActions}
+              replayMode={replayMode}
+              show
+              gameState={gameState}
+              leftInset={0}
+              rightInset={0}
+              topInset={0}
+              bottomInset={0}
+              isMovingRobber={state.isMovingRobber}
+              robberCoordinates={robberCoordinates}
+              highlight={highlight}
+              openingNodes={openingNodes}
+              onHoverNode={onHoverNode}
+            />
+          )}
         </TransformComponent>
+        {!replayMode && <ZoomButtons />}
       </div>
       <RobberChoice
         actions={robberChoices}
@@ -236,3 +253,5 @@ export default function ZoomableBoard({
     </TransformWrapper>
   );
 }
+
+export default memo(ZoomableBoard);

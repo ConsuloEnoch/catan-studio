@@ -14,7 +14,7 @@
   .MuiDrawer-paper {
     display: flex;
     flex-direction: column;
-    width: variables.$right-drawer;
+    width: min(92vw, #{variables.$right-drawer});
     top: variables.$header-height;
     height: calc(100% - #{variables.$header-height});
     background: linear-gradient(180deg, #0e1823 0%, #0b131c 100%);

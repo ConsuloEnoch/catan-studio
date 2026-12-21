@@ -285,3 +285,112 @@ def test_a_completed_snapshot_is_reused_without_stepping() -> None:
     assert found == finished
     assert cache.get(cache.key("position-2", "gbdt", Budget("immediate"))) is None
     assert root.steps == steps_before
+
+
+def test_root_selection_prefers_higher_prior_over_label_order() -> None:
+    root = Tiny(
+        "RED",
+        actions={
+            "aaa_bad": Tiny("RED", values={"RED": 0.05}),
+            "mmm_mid": Tiny("RED", values={"RED": 0.30}),
+            "zzz_best": Tiny("RED", values={"RED": 0.90}),
+        },
+        values={"RED": 0.2},
+    )
+    snapshots = list(
+        progressive_search(
+            root,
+            root_seat="RED",
+            prior=(("zzz_best", 0.85), ("mmm_mid", 0.30), ("aaa_bad", 0.05)),
+            budget=Budget("simulations", simulations=1),
+            clock=lambda: 0.0,
+            rng=random.Random(0),
+            stop=lambda: False,
+            batch_size=1,
+            max_depth=2,
+        )
+    )
+    visits = {line.action: line.visits for line in snapshots[-1].lines}
+    assert visits == {"zzz_best": 1, "mmm_mid": 0, "aaa_bad": 0}
+
+
+def test_child_expansion_uses_state_priors_instead_of_random() -> None:
+    class PriorState(Tiny):
+        def __init__(
+            self, *args: object, prior_map: dict[str, float] | None = None, **kwargs: object
+        ) -> None:
+            super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+            self._prior_map = prior_map or {}
+            self.prior_calls = 0
+
+        def priors(self) -> dict[str, float]:
+            self.prior_calls += 1
+            return dict(self._prior_map)
+
+    child = PriorState(
+        "BLUE",
+        actions={
+            "bad_1": Tiny("BLUE", values={"RED": 0.0, "BLUE": 0.1}),
+            "bad_2": Tiny("BLUE", values={"RED": 0.0, "BLUE": 0.2}),
+            "bad_3": Tiny("BLUE", values={"RED": 0.0, "BLUE": 0.3}),
+            "best": Tiny("BLUE", values={"RED": 0.8, "BLUE": 0.9}),
+        },
+        values={"RED": 0.2, "BLUE": 0.2},
+        prior_map={"bad_1": 0.1, "bad_2": 0.2, "bad_3": 0.3, "best": 0.9},
+    )
+    root = Tiny("RED", actions={"step": child}, values={"RED": 0.2, "BLUE": 0.2})
+    snapshots = list(
+        progressive_search(
+            root,
+            root_seat="RED",
+            prior=(("step", 0.2),),
+            budget=Budget("simulations", simulations=1),
+            clock=lambda: 0.0,
+            rng=random.Random(0),
+            stop=lambda: False,
+            batch_size=1,
+            max_depth=3,
+            policy_width=1,
+        )
+    )
+    assert child.prior_calls == 1
+    assert snapshots[-1].lines[0].win_probability == pytest.approx(0.5)
+
+
+def test_unrolled_chance_node_uses_expected_payoffs_hook() -> None:
+    class ChanceState(Tiny):
+        def __init__(self, *args: object, expected: float = 0.0, **kwargs: object) -> None:
+            super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+            self._expected = expected
+            self.expected_calls = 0
+
+        def expected_payoffs(self, action: str, seats: tuple[str, ...]) -> dict[str, float]:
+            assert action == "roll"
+            self.expected_calls += 1
+            return {seat: self._expected for seat in seats}
+
+    after_end = ChanceState(
+        "BLUE",
+        actions={"roll": Tiny("BLUE", values={"RED": 0.9, "BLUE": 0.1})},
+        values={"RED": 0.9, "BLUE": 0.1},
+        outcomes={"roll": (("7", 1.0),)},
+        worlds={"roll": {"7": Tiny("BLUE", values={"RED": 0.1, "BLUE": 0.9})}},
+        expected=0.1,
+    )
+    root = Tiny("RED", actions={"end_turn": after_end}, values={"RED": 0.9, "BLUE": 0.1})
+    snapshots = list(
+        progressive_search(
+            root,
+            root_seat="RED",
+            prior=(("end_turn", 0.9),),
+            budget=Budget("simulations", simulations=1),
+            clock=lambda: 0.0,
+            rng=random.Random(0),
+            stop=lambda: False,
+            batch_size=1,
+            max_depth=3,
+            policy_width=1,
+        )
+    )
+    assert after_end.expected_calls >= 1
+    assert snapshots[-1].lines[0].win_probability == pytest.approx(0.5)
