@@ -13,6 +13,8 @@ import LiveWinBar from "../components/LiveWinBar";
 import ReplayBox from "../components/ReplayBox";
 import PositionLines from "../components/PositionLines";
 import ReviewPanel from "../components/ReviewPanel";
+import ReviewControls from "../components/ReviewControls";
+import { PrivateTurn, StrategySwitch } from "../components/CoachStrategy";
 import WinRateChart from "../components/WinRateChart";
 import LuckSkillPanel from "../components/LuckSkillPanel";
 import { colorName, useLocale } from "../i18n";
@@ -35,6 +37,9 @@ import type {
 import { applySearch } from "../utils/applySearch";
 import { boardTarget } from "../utils/boardTarget";
 import { useSearchStream } from "../hooks/useSearchStream";
+import { useDeepReports } from "../hooks/useDeepReports";
+import { supportsGnn, useCoachStrategy } from "../hooks/useCoachStrategy";
+import { isPlayersTurn } from "../utils/stateUtils";
 
 import "./ReplayScreen.scss";
 
@@ -47,16 +52,25 @@ function ReplayScreen() {
   const [latestStateIndex, setLatestStateIndex] = useState<number>(0);
   const [stateIndex, setStateIndex] = useState<number>(0);
   const [winner, setWinner] = useState<Color | null>(null);
-  const [report, setReport] = useState<BlunderReport | null>(null);
-  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [stable, setStable] = useState<BlunderReport | null>(null);
+  const reviews = useDeepReports(gameId);
+  const report = reviews.selected ?? stable;
+  const [reviewError, setReviewError] = useState(false);
   const [timeline, setTimeline] = useState<GameTimelineResponse | null>(null);
-  const [lines, setLines] = useState<PositionLinesReport | null>(null);
+  const [position, setPosition] = useState<{
+    key: string;
+    lines: PositionLinesReport;
+  } | null>(null);
   const [linesError, setLinesError] = useState<string | null>(null);
   const [hoverAction, setHoverAction] = useState<string | null>(null);
-  const [rightTab, setRightTab] = useState<"review" | "lines" | "luck">("review");
+  const [rightTab, setRightTab] = useState<"review" | "lines" | "luck">(
+    "review",
+  );
   const [chartExpanded, setChartExpanded] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
   const [branching, setBranching] = useState(false);
+  const [branchError, setBranchError] = useState(false);
+  const [headReady, setHeadReady] = useState(false);
   const [loadedPly, setLoadedPly] = useState<number | null>(null);
   const [stateError, setStateError] = useState(false);
   const hasPosition =
@@ -64,12 +78,50 @@ function ReplayScreen() {
     state.gameState?.game.id === gameId &&
     state.gameState?.state_index === stateIndex;
 
-  const { snapshot, stop, resume } = useSearchStream({
+  const isOpeningSettlement = Boolean(
+    hasPosition &&
+    state.gameState?.is_initial_build_phase &&
+    state.gameState?.current_prompt === "BUILD_INITIAL_SETTLEMENT",
+  );
+
+  const supported = supportsGnn(state.gameState);
+  const { strategy, select } = useCoachStrategy(
     gameId,
-    enabled: Boolean(gameId),
+    Boolean(supported && reviews.catalog?.gnn_available),
+  );
+  const privateTurn = Boolean(
+    hasPosition &&
+    state.gameState &&
+    !state.gameState.is_initial_build_phase &&
+    !isPlayersTurn(state.gameState),
+  );
+  const analyze =
+    hasPosition && !privateTurn && !state.gameState?.winning_color;
+  const analysisKey = `${gameId}/${stateIndex}/${strategy}`;
+  const lines =
+    analyze && position?.key === analysisKey ? position.lines : null;
+  const needsStableFork =
+    reviews.catalog?.version_available === false ||
+    state.gameState?.version_available === false;
+
+  const {
+    snapshot: rawSnapshot,
+    stop,
+    resume,
+  } = useSearchStream({
+    gameId,
+    strategy,
+    enabled: analyze && !isOpeningSettlement && state.gameState?.current_prompt !== "DISCARD",
     stateIndex,
   });
-  const shownLines = lines && snapshot?.state_index === stateIndex ? applySearch(lines, snapshot) : lines;
+  const snapshot =
+    analyze && !isOpeningSettlement && rawSnapshot?.state_index === stateIndex
+      ? rawSnapshot
+      : null;
+  const shownLines =
+    !isOpeningSettlement && lines && snapshot?.state_index === stateIndex
+      ? applySearch(lines, snapshot)
+      : lines;
 
   const handlePrevState = () => setStateIndex((prev) => Math.max(prev - 1, 0));
   const handleNextState = () =>
@@ -80,8 +132,10 @@ function ReplayScreen() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+        target instanceof Element &&
+        target.closest(
+          "button, input, textarea, select, [role='combobox'], [contenteditable='true']",
+        )
       ) {
         return;
       }
@@ -122,7 +176,7 @@ function ReplayScreen() {
       try {
         let next = await getReview(gameId);
         while (!cancelled) {
-          setReport(next);
+          setStable(next);
           if (next.complete) return;
           const cursor = next.through_index;
           next = await getReview(gameId);
@@ -130,18 +184,14 @@ function ReplayScreen() {
         }
       } catch {
         if (!cancelled) {
-          setReviewError(
-            isZh
-              ? "扫描在此局结束前已中断。"
-              : "The review stopped before this game was finished.",
-          );
+          setReviewError(true);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [gameId, isZh]);
+  }, [gameId]);
 
   useEffect(() => {
     if (!gameId) return;
@@ -159,15 +209,18 @@ function ReplayScreen() {
   }, [gameId]);
 
   useEffect(() => {
-    if (!gameId) return;
+    if (!gameId || !analyze) return;
     let cancelled = false;
-    setLines(null);
+    setPosition(null);
     setLinesError(null);
     (async () => {
       try {
-        const next = await getPositionLines(gameId, stateIndex);
+        const next =
+          strategy === "gnn"
+            ? await getPositionLines(gameId, stateIndex, strategy)
+            : await getPositionLines(gameId, stateIndex);
         if (!cancelled) {
-          setLines(next);
+          setPosition({ key: analysisKey, lines: next });
         }
       } catch {
         if (!cancelled) {
@@ -180,23 +233,29 @@ function ReplayScreen() {
     return () => {
       cancelled = true;
     };
-  }, [gameId, stateIndex, isZh]);
+  }, [gameId, stateIndex, isZh, strategy, analysisKey, analyze]);
 
   useEffect(() => {
     setHoverAction(null);
-  }, [stateIndex]);
+    setBranchError(false);
+  }, [analysisKey]);
 
   useEffect(() => {
     if (!gameId) return;
     let cancelled = false;
-    getState(gameId, "latest").then((latestState) => {
-      if (cancelled) return;
-      setLatestStateIndex(latestState.state_index);
-      setWinner(latestState.winning_color);
-    }).catch(() => {
-      if (!cancelled) setStateError(true);
-    });
-    return () => { cancelled = true; };
+    getState(gameId, "latest")
+      .then((latestState) => {
+        if (cancelled) return;
+        setLatestStateIndex(latestState.state_index);
+        setWinner(latestState.winning_color);
+        setHeadReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setStateError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [gameId]);
 
   useEffect(() => {
@@ -204,29 +263,43 @@ function ReplayScreen() {
     let cancelled = false;
     setLoadedPly(null);
     setStateError(false);
-    getState(gameId, stateIndex).then((gameState) => {
-      if (cancelled) return;
-      if (gameState.game.id !== gameId || gameState.state_index !== stateIndex) {
-        setStateError(true);
-        return;
-      }
-      dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-      setLoadedPly(stateIndex);
-    }).catch(() => {
-      if (!cancelled) setStateError(true);
-    });
-    return () => { cancelled = true; };
+    getState(gameId, stateIndex)
+      .then((gameState) => {
+        if (cancelled) return;
+        if (
+          gameState.game.id !== gameId ||
+          gameState.state_index !== stateIndex
+        ) {
+          setStateError(true);
+          return;
+        }
+        dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
+        setLoadedPly(stateIndex);
+      })
+      .catch(() => {
+        if (!cancelled) setStateError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [gameId, stateIndex, dispatch]);
 
   const handleBranch = async () => {
     if (!gameId || branching || !hasPosition) return;
     setIsPlaying(false);
     setBranching(true);
+    setBranchError(false);
     try {
-      const res = await branchGame(gameId, stateIndex);
-      window.localStorage.setItem(`catan-coach.playMode.${res.game_id}`, "coach");
+      const res = needsStableFork
+        ? await branchGame(gameId, stateIndex, true)
+        : await branchGame(gameId, stateIndex);
+      window.localStorage.setItem(
+        `catan-coach.playMode.${res.game_id}`,
+        "coach",
+      );
       navigate(`/games/${res.game_id}`);
     } catch {
+      setBranchError(true);
       setBranching(false);
     }
   };
@@ -234,7 +307,9 @@ function ReplayScreen() {
   if (stateError) {
     return (
       <main className="studio-loading" role="alert">
-        <button onClick={() => window.location.reload()}>{isZh ? "复盘加载失败，重新加载" : "Replay failed. Reload"}</button>
+        <button onClick={() => window.location.reload()}>
+          {isZh ? "复盘加载失败，重新加载" : "Replay failed. Reload"}
+        </button>
       </main>
     );
   }
@@ -248,24 +323,25 @@ function ReplayScreen() {
 
   // Synthesize current-ply win probability bar payload from timeline
   const currentPoint = timeline?.points.find((pt) => pt.ply === stateIndex);
-  const barData: WinProbabilitiesResponse | null = currentPoint && timeline
-    ? {
-        state_index: currentPoint.ply,
-        model: timeline.model,
-        fallback: timeline.fallback,
-        notice: timeline.notice,
-        win_probabilities: currentPoint.win_probs,
-        deltas: currentPoint.luck_delta,
-        seats: timeline.colors.map((color) => ({
-          color,
-          win_probability: currentPoint.win_probs[color] ?? 0,
-          delta: currentPoint.luck_delta[color] ?? 0,
-          reasons: [],
-        })),
-        is_opening_settlement: false,
-        opening_nodes: [],
-      }
-    : null;
+  const barData: WinProbabilitiesResponse | null =
+    currentPoint && timeline
+      ? {
+          state_index: currentPoint.ply,
+          model: timeline.model,
+          fallback: timeline.fallback,
+          notice: timeline.notice,
+          win_probabilities: currentPoint.win_probs,
+          deltas: currentPoint.luck_delta,
+          seats: timeline.colors.map((color) => ({
+            color,
+            win_probability: currentPoint.win_probs[color] ?? 0,
+            delta: currentPoint.luck_delta[color] ?? 0,
+            reasons: [],
+          })),
+          is_opening_settlement: false,
+          opening_nodes: [],
+        }
+      : null;
 
   const badgeText = winner
     ? isZh
@@ -283,25 +359,50 @@ function ReplayScreen() {
         badge={badgeText}
         center={<LiveWinBar colors={state.gameState.colors} data={barData} />}
         actions={
-          <button
-            type="button"
-            className="studio-action-btn is-primary"
-            disabled={branching || !hasPosition}
-            onClick={handleBranch}
-          >
-            <CallSplitRoundedIcon fontSize="small" />
-            <span>
-              {isZh
-                ? `从第 ${stateIndex} 步分叉试玩`
-                : `Branch from #${stateIndex}`}
-            </span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="studio-action-btn open-analysis"
+              onClick={() =>
+                dispatch({ type: ACTIONS.SET_RIGHT_DRAWER_OPENED, data: true })
+              }
+            >
+              {isZh ? "报告" : "Reports"}
+            </button>
+            <button
+              type="button"
+              className="studio-action-btn is-primary"
+              disabled={branching || !hasPosition}
+              onClick={handleBranch}
+            >
+              <CallSplitRoundedIcon fontSize="small" />
+              <span>
+                {needsStableFork
+                  ? isZh
+                    ? "分叉到稳定版"
+                    : "Branch with stable model"
+                  : isZh
+                    ? `从第 ${stateIndex} 步分叉试玩`
+                    : `Branch from #${stateIndex}`}
+              </span>
+            </button>
+          </>
         }
       />
 
       <div className="replay-workspace">
-        <div className="replay-board-stage" aria-busy={!hasPosition}
-          style={{ visibility: hasPosition ? "visible" : "hidden" }}>
+        {branchError && (
+          <p className="panel-error" role="alert">
+            {isZh
+              ? "无法分叉，原存档未改动。"
+              : "Could not branch. The original save is unchanged."}
+          </p>
+        )}
+        <div
+          className="replay-board-stage"
+          aria-busy={!hasPosition}
+          style={{ visibility: hasPosition ? "visible" : "hidden" }}
+        >
           <ZoomableBoard
             replayMode={true}
             hasRightDrawer={true}
@@ -316,15 +417,29 @@ function ReplayScreen() {
               {isZh ? "全场胜率走势与运气曲线" : "Win-Rate & Luck Timeline"}
             </span>
             <span className="replay-dock__hint">
-              {isZh ? "点击曲线任意点跳转 · 方向键/空格控制" : "Click curve to seek · Arrows / Space"}
+              {isZh
+                ? "点击曲线任意点跳转 · 方向键/空格控制"
+                : "Click curve to seek · Arrows / Space"}
             </span>
             <button
               type="button"
               className="dock-collapse-btn"
               onClick={() => setChartExpanded((v) => !v)}
-              aria-label={chartExpanded ? (isZh ? "折叠曲线" : "Collapse chart") : isZh ? "展开曲线" : "Expand chart"}
+              aria-label={
+                chartExpanded
+                  ? isZh
+                    ? "折叠曲线"
+                    : "Collapse chart"
+                  : isZh
+                    ? "展开曲线"
+                    : "Expand chart"
+              }
             >
-              {chartExpanded ? <ExpandMoreRoundedIcon fontSize="small" /> : <ExpandLessRoundedIcon fontSize="small" />}
+              {chartExpanded ? (
+                <ExpandMoreRoundedIcon fontSize="small" />
+              ) : (
+                <ExpandLessRoundedIcon fontSize="small" />
+              )}
             </button>
           </div>
 
@@ -391,10 +506,24 @@ function ReplayScreen() {
         </div>
 
         <div className="drawer-tab-body">
+          {rightTab !== "lines" && (
+            <ReviewControls
+              reviews={reviews}
+              stable={stable}
+              supported={supported}
+              head={headReady ? latestStateIndex : null}
+            />
+          )}
           {rightTab === "review" && (
             <ReviewPanel
               report={report}
-              error={reviewError}
+              error={
+                reviews.selected || !reviewError
+                  ? null
+                  : isZh
+                    ? "稳定版报告暂不可用。可查看已保存的深度报告。"
+                    : "The stable report is unavailable. Saved deep reports can still be opened."
+              }
               activePly={stateIndex}
               onSelectPly={(ply) => {
                 setIsPlaying(false);
@@ -403,14 +532,32 @@ function ReplayScreen() {
             />
           )}
           {rightTab === "lines" && (
-            <PositionLines
-              lines={shownLines}
-              error={linesError}
-              snapshot={snapshot}
-              onStop={stop}
-              onResume={resume}
-              onHoverAction={setHoverAction}
-            />
+            <>
+              <StrategySwitch
+                strategy={strategy}
+                select={select}
+                info={reviews.catalog}
+                active={snapshot?.strategy ?? lines?.strategy}
+                supported={supported}
+                opening={isOpeningSettlement}
+              />
+              {hasPosition && state.gameState.winning_color ? (
+                <p className="coach-private">
+                  {isZh ? "对局已结束。" : "The game is over."}
+                </p>
+              ) : privateTurn ? (
+                <PrivateTurn />
+              ) : (
+                <PositionLines
+                  lines={shownLines}
+                  error={linesError}
+                  snapshot={snapshot}
+                  onStop={stop}
+                  onResume={resume}
+                  onHoverAction={setHoverAction}
+                />
+              )}
+            </>
           )}
           {rightTab === "luck" && (
             <LuckSkillPanel

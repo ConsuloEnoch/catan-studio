@@ -1,0 +1,250 @@
+@use "../variables.scss" as v;
+
+.rooms-wrap {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: clamp(24px, 7vh, 84px) 24px 48px;
+  color: v.$text-primary;
+
+  p,
+  small {
+    color: v.$text-secondary;
+    line-height: 1.7;
+    font-size: 0.88rem;
+    margin: 0;
+  }
+  small {
+    font-size: 0.77rem;
+  }
+  input,
+  select {
+    border: 1px solid #36475a;
+    border-radius: 10px;
+    padding: 12px 14px;
+    background: v.$bg-abyss;
+    font: inherit;
+    color: v.$text-primary;
+    min-width: 0;
+    width: 100%;
+    &:focus-visible {
+      outline: 2px solid v.$gold;
+    }
+    &::placeholder {
+      color: #899aae;
+      letter-spacing: 0;
+    }
+  }
+  .MuiAlert-root {
+    margin-bottom: 12px;
+  }
+  .MuiButton-sizeLarge {
+    min-height: 48px;
+  }
+}
+
+.rooms-title {
+  margin-bottom: 30px;
+  text-align: center;
+  h1 {
+    margin: 6px 0;
+    font-size: 2rem;
+    letter-spacing: 0.04em;
+  }
+  svg {
+    color: v.$gold;
+    font-size: 2.4rem;
+  }
+}
+
+.rooms-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  .studio-card {
+    padding: 26px;
+    min-width: 0;
+  }
+}
+
+.room-form,
+.room-guide,
+.room-invite,
+.room-field {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.room-field {
+  font-weight: 600;
+  font-size: 0.88rem;
+  gap: 8px;
+  small {
+    font-weight: 400;
+  }
+}
+
+.room-switch,
+.room-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.room-switch {
+  background: v.$bg-abyss;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  button {
+    background: transparent;
+    color: v.$text-secondary;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.92rem;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 11px 4px;
+    &:hover {
+      color: v.$text-primary;
+    }
+    &[aria-pressed="true"] {
+      color: v.$gold-bright;
+      background: rgba(v.$gold, 0.12);
+      border-color: v.$border-gold;
+    }
+  }
+}
+
+.room-guide {
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  svg {
+    color: v.$gold;
+  }
+  code {
+    color: v.$gold-bright;
+    font-size: 0.95rem;
+    user-select: all;
+  }
+}
+
+.room-recent {
+  border-top: 1px solid v.$border-subtle;
+  padding-top: 14px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  h3 {
+    width: 100%;
+    font-size: 0.84rem;
+  }
+  button {
+    letter-spacing: 0.06em;
+  }
+}
+
+.room-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
+}
+
+.room-invite {
+  gap: 12px;
+  font-size: 0.9rem;
+  strong {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    color: v.$gold-bright;
+    user-select: all;
+  }
+  input {
+    font-family: monospace;
+  }
+}
+
+.room-lobby {
+  text-align: center;
+  .MuiButton-text {
+    margin-top: 8px;
+    color: v.$text-secondary;
+  }
+}
+
+.room-roster {
+  padding: 0;
+  margin: 0 0 20px;
+  text-align: left;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid v.$border-subtle;
+    color: v.$text-secondary;
+    font-size: 0.8rem;
+  }
+  .room-marker {
+    flex: none;
+    width: 22px;
+    height: 25px;
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  }
+  .room-player {
+    flex: 1;
+    min-width: 0;
+    strong {
+      font-size: 0.94rem;
+      color: v.$text-primary;
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    small {
+      color: v.$text-secondary;
+      font-size: 0.76rem;
+    }
+  }
+  .room-online {
+    color: v.$emerald;
+  }
+}
+
+.room-status,
+.room-turn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 720px) {
+  .rooms-grid {
+    grid-template-columns: 1fr;
+    .studio-card {
+      padding: 18px;
+    }
+  }
+  .rooms-wrap {
+    padding: 20px 14px 36px;
+  }
+  .rooms-title {
+    margin-bottom: 18px;
+  }
+}

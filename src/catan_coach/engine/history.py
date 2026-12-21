@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 from catanatron.game import Game
 from catanatron.serialization import action_record_from_json, state_from_json
@@ -13,15 +14,27 @@ from sqlalchemy import select
 
 
 def get_game_state(game_id: str, state_index: int | None = None) -> Game:
-    if state_index is None:
-        return read_head(game_id)
     stored = db.session.get(StoredGame, game_id)
-    if stored is None or not stored.base_index <= state_index <= stored.head_index:
+    if stored is None or (
+        state_index is not None and not stored.base_index <= state_index <= stored.head_index
+    ):
         abort(404, description="Position not found")
     head = read_head(game_id)
-    if state_index == stored.head_index:
+    # Older saved player specs predate the optional extra resource knowledge.
+    # Registry defaults apply to newly seated players, not to a resumed game.
+    for player, spec in zip(head.state.players, json.loads(stored.player_specs), strict=True):
+        if spec["key"] in ("COACH_MODEL", "COACH_SEARCH") and "know_resources" not in spec.get(
+            "params", {}
+        ):
+            player.params = replace(player.params, know_resources=False)
+    base = json.loads(stored.base_state)
+    head.studio_version = base.get("studio_version")
+    head.studio_map = base.get("studio_map", "BASE")
+    if state_index is None or state_index == stored.head_index:
         return head
-    game = state_from_json(json.loads(stored.base_state), head.state.players)
+    game = state_from_json(base, head.state.players)
+    game.studio_version = head.studio_version
+    game.studio_map = head.studio_map
     # Also repair the identity on reads of forks saved before this fix.
     game.id = game_id
     log = db.session.execute(

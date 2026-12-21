@@ -1,103 +1,106 @@
-# Catan Studio (based on Catan Coach)
+# Catan Studio v1.2 · 卡坦岛工作台
 
-> **中文说明与快速启动**请见 [README_STUDIO.md](./README_STUDIO.md)（运行 `.\start_studio.ps1` 启动工作台、中英双语切换、开局热力图、实时胜率条与赛后复盘）。
-> 本仓库基于 [`JeFaisLeCafe/catan-coach`](https://github.com/JeFaisLeCafe/catan-coach) 与 [`bcollazo/catanatron`](https://github.com/bcollazo/catanatron) 二次开发，遵循 **GPL-3.0-or-later**（见 [LICENSE](./LICENSE)）。
+在电脑上开一桌卡坦岛，好友用手机或电脑浏览器就能加入。一个人练习时，可以让教练比较不同走法。和朋友联机时，胜率与建议会隐藏，等终局后再一起复盘。
 
----
+[快速开始](#快速开始) · [邀请好友](#邀请好友) · [复盘示例](#复盘示例) · [完整操作手册](README_STUDIO.md)
 
-# Catan Coach
+![穆夏主题下的四人对局。左侧显示各席资源，右侧比较三条候选道路的估算胜率。](docs/screenshots/table-mucha.jpg)
 
-Scores every legal action in a Settlers of Catan position by win probability, so you can see
-what you should have played and by how much.
+## 快速开始
 
-Start with [CONTEXT.md](./CONTEXT.md) for the vocabulary and [docs/adr/](./docs/adr/) for why
-the project is shaped the way it is.
+**只加入好友的房间？** 直接在浏览器打开邀请链接，填写昵称即可。只有房主和单机玩家需要安装工作台。
 
-## Setup
+准备好 Git、[uv](https://docs.astral.sh/uv/)、Python 3.11 或更高版本、[Node.js 24](https://nodejs.org/) 和 npm 11。在 PowerShell 中运行以下命令。
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.11+.
-
-```bash
-uv sync
-uv run pytest
+```powershell
+git clone https://github.com/ConsuloEnoch/catan-studio.git
+cd catan-studio
+uv sync --locked
+.\start_studio.ps1
 ```
 
-The first sync builds catanatron from a pinned git commit and takes a couple of minutes.
+首次启动会安装前端依赖并构建页面。浏览器自动打开 [本机大厅](http://127.0.0.1:5001/)。已有安装升级到 v1.2 后，也请在项目目录运行一次 `uv sync --locked`，然后重启服务并刷新页面。
 
-## Play locally
+| 想怎么玩 | Windows 启动方式 | 适用场景 |
+| --- | --- | --- |
+| 单机练习 | `.\start_studio.ps1` | 一名真人对战 AI，随时切换挑战或教练模式 |
+| 局域网联机 | 双击 [start_multiplayer.cmd](start_multiplayer.cmd) | 好友连接同一可信局域网或虚拟局域网 |
+| 公网联机 | 双击 [start_public.cmd](start_public.cmd) | 好友使用不同网络，通过 Cloudflare 临时隧道加入 |
 
-Requires Node.js 24 and npm 11 in addition to the Python setup.
+其他平台可在项目目录运行 `uv run --locked catan-coach play` 启动单机。运行期间请保留终端窗口，结束时按 `Ctrl+C`。单机和局域网默认共用端口 5001，切换前先停止原服务。
 
-```bash
-uv run catan-coach play
+## 邀请好友
+
+1. **房主开桌。** 在联机大厅选择三人桌或四人桌，设定获胜点数，点击「创建并邀请好友」。
+2. **分享链接。** 在房间内点「复制邀请链接」。局域网请选择好友能访问的网卡地址。公网只分享房间里的 HTTPS 邀请链接，终端显示的 `Private host link` 含房主凭证，请自己保留。
+3. **安排席位。** 至少两位真人入座后即可开始。房主可以为每个空位单独选择 AI 和难度，剩余空位开局时自动补齐。大师和宗师默认知道对手的资源种类与数量，可在开局前逐席关闭。
+4. **一起玩。** 用聊天气泡发消息或表情，点「回应」说明想换的资源。掷骰后可以看到资源从地块飞入手牌，建造时可以看到支出。点喇叭开启音效，或用「跳到最新」跳过连续动作。
+
+用原浏览器和原地址可以重连。公网临时隧道重启后地址可能改变。需要跨天续局时，建议使用[固定域名](README_STUDIO.md#公网)。请勿把单机或局域网端口直接暴露到公网。
+
+## 复盘示例
+
+**如果第 17 步没有用两张木材换一张砖，会怎样？** 在[这场单机复盘](docs/screenshots/review-17.jpg)里，点击右侧的港口交易记录，回到交易前一步，选择「从第 X 步分叉试玩」。新局会单独保存，原来的对局仍可回看。
+
+- **单机练习**可以查看开局选点热力图、比较交易与建造方案，弃牌前还能预览整组建议和剩余手牌。
+- **好友对局**结束后，由房主在「赛后复盘」中选择模型并点「生成并共享」。全桌可以按胜率曲线定位关键回合，对照失误、骰点和资源产出。联机复盘不提供分叉试玩或替代走法。
+- **报告续算**由房主电脑负责。离开页面后计算会继续，服务重启后可在已保存的报告中恢复进度。
+
+## 棋盘主题
+
+顶栏的调色板可以切换穆夏、未来主义和极简主义。每位玩家独立选择，同一局面的地块、数字、港口和可选行动保持一致。下面两张图与页首使用同一局面。
+
+| 未来主义 | 极简主义 |
+| --- | --- |
+| ![未来主义主题，深蓝海面与斜向色块](docs/screenshots/table-futurism.jpg) | ![极简主义主题，浅蓝海面与几何地块](docs/screenshots/table-minimal.jpg) |
+
+## 模型和存档
+
+v1.2 随附[校准后的 LightGBM 模型](docs/model.md)，用于标准和锦标赛地图的四人局。三人局和迷你地图按公开胜利点估算胜率。宗师前瞻会模拟后续走法，**GNN-S** 是四人标准 10 分局可选的搜索策略，需另备兼容权重。仓库不包含本地预览权重和训练数据。详见[策略配置](docs/studio-v2.md)与[评估结果](docs/studio-v2-acceptance-run01.md)。
+
+| 数据 | 房主电脑上的位置 |
+| --- | --- |
+| 单机和局域网对局 | `~/.catan-coach/games.sqlite` |
+| 公网房间 | `~/.catan-coach/public/rooms.sqlite` |
+| 聊天 | 每个房间在内存中保留最近 80 条，重启服务后清空 |
+
+备份时，先停止服务，再复制整个 `~/.catan-coach/` 目录，以便同时保留模型版本和复盘报告。
+
+## 开发与验证
+
+后端使用 Python，前端使用 React 和 TypeScript。完成上面的安装后，可在仓库根目录运行以下命令。若尚未启动过工作台，先在 `web/` 目录执行一次 `npm ci`。
+
+```sh
+uv run --locked pytest
+uv run --locked ruff format --check .
+uv run --locked ruff check .
+uv run --locked mypy
+npm --prefix web run build
+npm --prefix web test -- --run
 ```
 
-This builds the browser app, starts the local server, and opens Catan Coach. Games are
-saved in `~/.catan-coach/games.sqlite` and can be resumed from the home page.
+[领域术语](CONTEXT.md) · [架构决策](docs/adr/) · [策略实验](docs/experiments/README.md) · [训练与验证](docs/studio-v2.md)
 
-## Layout
+<details>
+<summary>命令行策略对照与模型训练</summary>
 
-```
-src/catan_coach/
-├── domain/      pure; knows nothing about catanatron
-│   ├── calibration.py   the ruler: Brier, log loss, reliability bins, ECE
-│   └── prediction.py    the WinProbabilityModel port
-├── engine/      the only package that imports catanatron
-│   └── features.py      positions to numbers, feature name resolution
-└── models/      implementations of the port
-    └── baselines.py     the bars a real model has to clear
-```
+用示例计划运行一次策略对照，在本地生成报告。
 
-`engine/` is a deliberate seam. Replacing the game engine means rewriting that package and
-nothing else.
-
-## Tests
-
-```bash
-uv run pytest                      # everything, ~10s
-uv run pytest -m "not engine"      # pure domain tests only, instant
-uv run pytest -m engine            # plays real games; also verifies the catanatron pin
-```
-
-## Status
-
-Catan Coach is a working local coaching app. It can:
-
-- play a browser game against bots, autosave it, resume it, and replay it;
-- switch between Challenge Mode and live Coach Mode;
-- rank every legal Action with the installed model;
-- refine an Analysis with progressive search and show representative continuations;
-- review a completed game and order decisions by Loss;
-- generate resumable self-play Corpora, train candidates, calibrate them, and gate adoption.
-
-The Strategy Lab compares a named Policy with an Opponent Population and reports seat-balanced
-win rates, uncertainty, and descriptive behavior. A small example plan is
-[`docs/examples/strategy-lab.json`](./docs/examples/strategy-lab.json). Every strength run is
-listed in [`docs/experiments/README.md`](./docs/experiments/README.md). The installed
-production-features model won 1,025 of 2,000 games against three `ValueFunctionPlayer`
-opponents ([report](./docs/experiments/production-features/README.md)); generation 7 had won 12.
-
-```bash
+```sh
 uv run catan-coach lab run docs/examples/strategy-lab.json --out data/experiments/smoke
 uv run catan-coach lab report data/experiments/smoke
-uv run catan-coach lab compare data/experiments/reference data/experiments/variant
 ```
 
-The bundled model is the production-features model. Its provenance, calibration result, and
-reproduction command are recorded in [docs/model.md](./docs/model.md).
+训练候选模型时，将模型和校准文件保存在独立目录。用现役模型作对照，评估通过后再决定是否更换。
 
-## Model workflow
-
-```bash
+```sh
 uv run catan-coach corpus --games 1000 --players model --model model.txt --out data/corpus-next
 uv run catan-coach train --corpus data/corpus-next --out data/model-next.txt
-uv run catan-coach calibrate \
-  --model data/model-next.txt \
-  --corpus data/corpus-next \
-  --installed model.txt \
-  --out model.txt
+uv run catan-coach calibrate --model data/model-next.txt --corpus data/corpus-next --installed model.txt --out data/model-checked.txt
 ```
 
-`calibrate` fits a monotone probability map on one set of held-out games and evaluates it on
-different held-out games. It replaces the installed model only when Brier skill beats
-`constant(1/4)`, `vp-share`, and the installed model.
+</details>
+
+## 致谢与许可
+
+本项目基于 [Catan Coach](https://github.com/JeFaisLeCafe/catan-coach) 和 [Catanatron](https://github.com/bcollazo/catanatron) 开发，采用 [GPL-3.0-or-later](LICENSE)。Catan Studio 是非官方项目，相关商标归各自权利人所有。

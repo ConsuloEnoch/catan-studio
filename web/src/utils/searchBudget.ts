@@ -62,7 +62,7 @@ export function saveBotBudget(choice: SearchBudgetChoice): void {
 }
 
 export function loadPresentationDelay(): number {
-  const stored = Number(window.localStorage.getItem(DELAY_KEY));
+  const stored = Number(window.localStorage.getItem(DELAY_KEY) ?? 850);
   if (!Number.isFinite(stored)) {
     return 300;
   }

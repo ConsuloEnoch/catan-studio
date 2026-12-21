@@ -1,45 +1,137 @@
-@use "../variables.scss";
+.tile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  &.land {
+    --hex: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+    background-color: var(--land-edge);
+    clip-path: var(--hex);
+    pointer-events: auto;
+    // Only a fractional overlap to close subpixel seams on scaled boards.
+    transform: scale(1.003);
+  }
+  .terrain {
+    position: absolute;
+    inset: max(0.8px, calc(var(--tile-radius) * 0.017));
+    clip-path: var(--hex);
+    background-image: var(--terrain-art);
+    background-size: 304% 202%;
+    background-origin: border-box;
+    background-clip: padding-box;
+    border: 1px solid transparent;
+    pointer-events: none;
+  }
+  &.selectable-tile {
+    cursor: pointer;
+    background-color: #ffdd91;
+    .terrain {
+      inset: 3%;
+    }
+  }
+  &.spotlight {
+    background-color: #fff5aa;
+    .terrain {
+      inset: 5%;
+    }
+  }
+}
 
 .number-token {
-  --scale-factor: 0.65;
-  --base-font-size: 100%;
-  height: 4ch;
-  width: 4ch;
-  text-align: center;
-  padding: 5px;
-  line-height: 0.8rem;
   position: relative;
   display: flex;
   flex-direction: column;
-  .pips {
-    font-size: calc(var(--base-font-size) * 60%);
-  }
-
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--tile-radius) * 0.67);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--token-paper);
+  color: var(--token-ink);
+  border: max(1px, calc(var(--tile-radius) * 0.021)) solid var(--token-rim);
+  box-shadow: var(--token-shadow);
+  font: 750 calc(var(--tile-radius) * 0.36)/1 var(--art-font);
+  font-variant-numeric: lining-nums tabular-nums;
+  padding-bottom: calc(var(--tile-radius) * 0.02);
+  gap: calc(var(--tile-radius) * 0.025);
+  pointer-events: none;
   &.number-token-red {
-    color: #ff5555;
+    color: var(--token-red);
   }
 
-  &.flashing {
-    animation: pulse 0.5s ease-in-out infinite alternate;
-    cursor: pointer;
-  }
-}
-
-.tile.spotlight {
-  filter: drop-shadow(0 0 6px #f6c945);
-}
-
-@keyframes pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.3);
-  }
-  100% {
-    box-shadow: 0 0 0 4px rgba(200, 200, 200, 0.6);
+  .pips {
+    display: flex;
+    justify-content: center;
+    gap: calc(var(--tile-radius) * 0.023);
+    .MuiSvgIcon-root {
+      width: calc(var(--tile-radius) * 0.078);
+      height: calc(var(--tile-radius) * 0.078);
+    }
   }
 }
 
-@media (max-width: variables.$sm-breakpoint) {
-  .number-token {
-    --base-font-size: 75%;
+[data-board-theme="minimal"] .number-token {
+  border-color: #16252b25;
+  box-shadow: 0 1px 3px #16252b55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .number-token.flashing {
+    animation: token-pulse 0.75s ease-in-out infinite alternate;
+  }
+}
+@keyframes token-pulse {
+  to {
+    box-shadow:
+      0 0 0 3px #fff7ca,
+      0 0 12px 3px #ffc14c;
+  }
+}
+
+.port-pier {
+  position: absolute;
+  transform-origin: left center;
+  height: calc(var(--tile-radius) * var(--pier-height));
+  background: var(--pieces-art) 66.66667% 100% / 400% 300%;
+  filter: drop-shadow(0 1px 1px #071420aa);
+}
+
+.port {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--tile-radius) * 0.81);
+  height: var(--tile-radius);
+  font: 800 calc(var(--tile-radius) * 0.29)/1.12 var(--art-font);
+  color: var(--token-ink);
+  pointer-events: auto;
+  .card-art,
+  .port-ship {
+    flex: none;
+    width: calc(var(--tile-radius) * 0.61);
+    height: calc(var(--tile-radius) * 0.61);
+    border-radius: 24%;
+    box-shadow:
+      0 0 0 1px var(--land-edge),
+      0 1px 3px #00132299;
+  }
+  .port-ship {
+    width: calc(var(--tile-radius) * 0.76);
+    background: var(--pieces-art) 33.33333% 100% / 400% 300%;
+    box-shadow: none;
+    filter: drop-shadow(0 1px 1px #09253baa);
+  }
+  b {
+    position: relative;
+    background: var(--token-paper);
+    border: 1px solid var(--token-rim);
+    border-radius: 0.38em;
+    padding: 0 0.29em;
+    box-shadow: var(--token-shadow);
+    white-space: nowrap;
+    font-weight: inherit;
   }
 }

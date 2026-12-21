@@ -9,14 +9,15 @@
   margin-bottom: 8px;
 
   .card {
+    --card-size: 28px;
+    position: relative;
     border-radius: 6px;
-    padding: 2px;
+    padding: 1px;
     div {
-      background: rgba(11, 18, 26, 0.9);
-      color: variables.$text-primary;
-      min-width: 24px;
-      height: 32px;
-      padding: 0 3px;
+      background: var(--caption);
+      color: var(--caption-text);
+      width: var(--card-size);
+      overflow: hidden;
       border-radius: 4px;
       display: flex;
       flex-direction: column;
@@ -27,10 +28,26 @@
       line-height: 1.05;
     }
 
+    .card-art {
+      width: var(--card-size);
+      height: var(--card-size);
+      border-radius: 0;
+    }
+    .tabular-nums {
+      position: absolute;
+      right: -3px;
+      top: -3px;
+      padding: 1px 3px;
+      min-width: 16px;
+      border: 1px solid #f2e2c1;
+      color: white;
+      background: #101d2d;
+      font-size: 11px;
+      text-align: center;
+      border-radius: 6px;
+    }
     .card-micro {
-      font-size: 0.56rem;
-      font-weight: 600;
-      opacity: 0.8;
+      font: 700 10px/1.3 var(--art-font);
     }
   }
 
@@ -69,6 +86,24 @@
   }
 }
 
+.bottom-dock .resource-cards {
+  gap: 7px;
+  .card {
+    --card-size: clamp(34px, 5.6vh, 56px);
+    .tabular-nums { font-size: .83rem; min-width: 19px; }
+    .card-micro { font-size: .7rem; }
+  }
+}
+@media (max-width: 600px), (max-height: 540px) {
+  .bottom-dock .resource-cards {
+    gap: 5px;
+    .card {
+      --card-size: 30px;
+      .tabular-nums { font-size: 11px; min-width: 16px; }
+    }
+    &:has(.card:nth-child(8)) .card { --card-size: 24px; }
+  }
+}
 .center-text {
   display: flex;
   justify-content: center;
@@ -76,6 +111,7 @@
 }
 
 .player-state-box {
+  position: relative;
   padding: 10px 11px;
   margin: 0 0 8px;
   border-radius: 13px;
@@ -121,12 +157,16 @@
   }
 
   .seat-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.8rem;
     font-weight: 700;
     color: variables.$text-primary;
   }
 
   .seat-tag {
+    flex-shrink: 0;
     padding: 1px 6px;
     border-radius: 999px;
     font-size: 0.62rem;
@@ -206,4 +246,26 @@
       color: variables.$gold-bright;
     }
   }
+}
+
+.seat-flash { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .seat-flash {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    inset: -1px;
+    border: 1.5px solid currentColor;
+    border-radius: inherit;
+    animation: seat-highlight 1.4s ease-out both;
+  }
+  .changed-score { animation: score-pulse .68s ease-out; }
+}
+@keyframes seat-highlight {
+  from { opacity: 0; }
+  23%, 43% { opacity: .9; box-shadow: 0 0 7px currentColor; }
+  to { opacity: 0; }
+}
+@keyframes score-pulse {
+  40% { transform: scale(1.35); }
 }

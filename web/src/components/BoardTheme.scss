@@ -1,0 +1,219 @@
+// One family of files per skin. Only the selected edition's images are
+// resolved by the browser. Document scope also covers MUI portal dialogs.
+@each $edition in mucha, futurism, minimal {
+  [data-board-theme="#{$edition}"] {
+    --terrain-art: url("../assets/art/#{$edition}/terrain.webp");
+    --sea-art: url("../assets/art/#{$edition}/sea.webp");
+    --pieces-art: url("../assets/art/#{$edition}/pieces.webp");
+    --card-art: url("../assets/art/#{$edition}/cards.webp");
+  }
+}
+
+[data-board-theme="mucha"] {
+  --sea-color: #06414a;
+  --land-edge: #f2ca7d;
+  --token-paper: #fff1ce;
+  --token-ink: #30200e;
+  --token-rim: #935f26;
+  --token-shadow: 0 0 0 1px #ffedbe, 0 2px 5px #291802a6;
+  --token-red: #b62418;
+  --art-font: Georgia, "Times New Roman", "SimSun", serif;
+  --pier-height: 0.59;
+  --road-y: 84.6%;
+  --road-zoom: 2220%;
+  --art-accent: #ffcf68;
+  --art-text: #fff4d5;
+  --caption: #fff0cf;
+  --caption-text: #301e10;
+}
+
+[data-board-theme="futurism"] {
+  --sea-color: #032952;
+  --land-edge: #fff2cd;
+  --token-paper: #fff8e6;
+  --token-ink: #061a35;
+  --token-rim: #0a2c4a;
+  --token-shadow: 0 0 0 1px #fffeef, 0 2px 5px #0618349e;
+  --token-red: #c22716;
+  --art-font: "Trebuchet MS", Arial, "Microsoft YaHei", sans-serif;
+  --pier-height: 0.35;
+  --road-y: 85.6%;
+  --road-zoom: 1380%;
+  --art-accent: #51edf6;
+  --art-text: #fffcf3;
+  --caption: #092249;
+  --caption-text: #fffcf3;
+}
+
+[data-board-theme="minimal"] {
+  --sea-color: #7dc2e0;
+  --land-edge: #fff9e9;
+  --token-paper: #fff9e9;
+  --token-ink: #16252b;
+  --token-rim: #fff9e9;
+  --token-shadow: 0 1px 2px #25313140;
+  --token-red: #bb2111;
+  --art-font: Arial, "Microsoft YaHei", sans-serif;
+  --pier-height: 0.34;
+  --road-y: 86.8%;
+  --road-zoom: 1020%;
+  --art-accent: #04576c;
+  --art-text: #102738;
+  --caption: #fff9e9;
+  --caption-text: #16252b;
+}
+
+span.card-art {
+  display: inline-block;
+  flex: none;
+  width: 1.45em;
+  height: 1.45em;
+  vertical-align: middle;
+  border-radius: 15%;
+  background-image: var(--card-art);
+  background-size: 400% 300%;
+  background-repeat: no-repeat;
+}
+
+.theme-dialog.MuiPaper-root {
+  width: min(1120px, calc(100vw - 40px), calc((100dvh - 105px) * 1.5));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: 16px;
+  overflow-x: hidden;
+  border: 0;
+}
+
+.theme-preview {
+  container-type: inline-size;
+  color: var(--art-text);
+  background: var(--sea-color) var(--sea-art) center / 100% 100% no-repeat;
+  font-family: var(--art-font);
+  &__controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: max(44px, 6cqw);
+    position: relative;
+    [role="group"] {
+      display: flex;
+      gap: 2cqw;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--sea-color) 74%, transparent);
+    }
+    button {
+      color: inherit;
+    }
+    button[aria-pressed] {
+      font: 700 clamp(14px, 2.1cqw, 24px)/1.8 var(--art-font);
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      padding: 1px 1.8cqw;
+      border-bottom: 3px solid transparent;
+      &[aria-pressed="true"] {
+        border-color: var(--art-accent);
+      }
+      &:hover {
+        color: var(--art-accent);
+      }
+    }
+    .MuiIconButton-root {
+      position: absolute;
+      right: 1%;
+    }
+  }
+}
+
+.theme-sample {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 64% 36%;
+  padding: 0 2.8cqw 2cqw 1cqw;
+  gap: 1.3cqw;
+  .board {
+    position: relative;
+    width: 100%;
+    height: 58.6cqw;
+    pointer-events: none;
+  }
+  &__cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.95cqw;
+    justify-self: center;
+    width: 91%;
+  }
+}
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 5%;
+  overflow: hidden;
+  background: var(--caption);
+  color: var(--caption-text);
+  border: max(1px, 0.22cqw) solid var(--token-paper);
+  box-shadow: 0 2px 4px #06102035;
+  .card-art {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 0;
+  }
+  strong {
+    font: 750 1.92cqw/1.45 var(--art-font);
+  }
+}
+
+.theme-dialog__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+  color: #b9c7d6;
+  font-size: 0.81rem;
+  .studio-action-btn {
+    padding: 9px 20px;
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 620px) and (orientation: portrait) {
+  .theme-dialog.MuiPaper-root {
+    width: calc(100vw - 20px);
+    margin: 10px;
+  }
+  .theme-preview {
+    background-size: cover;
+  }
+  .theme-preview__controls {
+    padding-right: 28px;
+    .MuiIconButton-root {
+      right: 0;
+    }
+  }
+  .theme-sample {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1cqw 3cqw 4cqw;
+    gap: 3cqw;
+    .board {
+      height: min(85cqw, 43dvh);
+    }
+    &__cards {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      width: min(84cqw, 49dvh);
+      gap: 2cqw;
+    }
+  }
+  .theme-card strong {
+    font-size: 3.4cqw;
+  }
+  .theme-dialog__footer {
+    padding: 10px;
+    font-size: 0.72rem;
+    .studio-action-btn {
+      padding: 7px 12px;
+    }
+  }
+}

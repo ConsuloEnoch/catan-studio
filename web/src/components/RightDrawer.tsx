@@ -46,7 +46,6 @@ export default function RightDrawer({ children }: PropsWithChildren) {
           onOpen={openRightDrawer}
           disableBackdropTransition={!iOS}
           disableDiscovery={iOS}
-          onKeyDown={closeRightDrawer}
         >
           <div className="drawer-content">{children}</div>
         </SwipeableDrawer>

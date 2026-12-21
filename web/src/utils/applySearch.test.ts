@@ -80,9 +80,8 @@ test("search keeps the position summary and the played Action", () => {
     summary: "6 wheat",
     win_probability: 0.44,
   });
-  expect(merged.lines[1].reasons).toEqual([
-    { label: "production", delta: 0.1 },
-  ]);
+  // Do not attach the immediate model's reasons to a new search valuation.
+  expect(merged.lines[1].reasons).toEqual([]);
   expect(merged.lines[2]).toMatchObject({
     action: "BUILD_SETTLEMENT 20",
     summary: "6 ore",

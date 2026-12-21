@@ -55,13 +55,20 @@ describe("getNodeDelta", () => {
 });
 
 describe("getEdgeTransform", () => {
-  test("valid directions", () => {
-    expect(getEdgeTransform("NORTHEAST", 5)).toEqual(
-      "translateX(-50%) translateY(-50%) rotate(30deg) translateY(-4.325px)",
-    );
-    expect(getEdgeTransform("EAST", 5)).toEqual(
-      "translateX(-50%) translateY(-50%) rotate(90deg) translateY(-4.325px)",
-    );
+  test("centers roads on the side of a regular hexagon", () => {
+    for (const [direction, degrees] of [
+      ["NORTHEAST", 30],
+      ["EAST", 90],
+    ] as const) {
+      const transform = getEdgeTransform(direction, 5);
+      const prefix = `translateX(-50%) translateY(-50%) rotate(${degrees}deg) translateY(`;
+      expect(transform.startsWith(prefix)).toBe(true);
+      expect(transform.endsWith("px)")).toBe(true);
+      expect(Number(transform.slice(prefix.length, -3))).toBeCloseTo(
+        (-5 * Math.sqrt(3)) / 2,
+        9,
+      );
+    }
   });
   test("invalid direction", () => {
     for (const direction of ["SOUTH", "BLA" as Direction] as const) {

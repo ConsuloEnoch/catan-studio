@@ -1,27 +1,28 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Typography,
 } from "@mui/material";
 
-import { RESOURCE_COLORS, resourceName, useLocale } from "../i18n";
-import type { ResourceCard } from "../utils/api.types";
+import { resourceName, useLocale } from "../i18n";
+import CardArt from "./CardArt";
+import type { DiscardPlan, ResourceCard } from "../utils/api.types";
 import { RESOURCE_ORDER } from "../utils/resources";
+import { DiscardAdvice } from "./CoachAdvice";
 
 import "./DiscardPlannerDialog.scss";
-
-type DiscardResourceCounts = Partial<Record<ResourceCard, number>>;
 
 type DiscardPlannerDialogProps = {
   open: boolean;
   onClose: () => void;
   onConfirm: (resources: ResourceCard[]) => void;
   remainingDiscardCount: number;
-  discardResourceCounts: DiscardResourceCounts;
+  discardResourceCounts: Partial<Record<ResourceCard, number>>;
+  plan?: DiscardPlan | null;
+  loadingPlan?: boolean;
   submitting?: boolean;
 };
 
@@ -29,46 +30,47 @@ export default function DiscardPlannerDialog({
   open,
   onClose,
   onConfirm,
-  remainingDiscardCount,
-  discardResourceCounts,
+  remainingDiscardCount: required,
+  discardResourceCounts: hand,
+  plan,
+  loadingPlan = false,
   submitting = false,
 }: DiscardPlannerDialogProps) {
   const { locale, isZh } = useLocale();
-  const [discardSelections, setDiscardSelections] = React.useState<
-    ResourceCard[]
-  >([]);
-
-  React.useEffect(() => {
-    if (!open) {
-      setDiscardSelections([]);
-    }
+  const [cards, setCards] = useState<ResourceCard[]>([]);
+  useEffect(() => {
+    if (!open) setCards([]);
   }, [open]);
 
-  const selectedCount = discardSelections.length;
-  const selectedResourceCount = (resource: ResourceCard) =>
-    discardSelections.filter((selection) => selection === resource).length;
-  const canSelectResource = (resource: ResourceCard) => {
-    const availableCount = discardResourceCounts[resource] ?? 0;
-    return (
-      selectedCount < remainingDiscardCount &&
-      selectedResourceCount(resource) < availableCount
+  const legal = (drop: ResourceCard[]) =>
+    drop.length === required &&
+    drop.every((r) => RESOURCE_ORDER.includes(r)) &&
+    RESOURCE_ORDER.every(
+      (r) => drop.filter((c) => c === r).length <= (hand[r] ?? 0),
     );
-  };
-  const addDiscardSelection = (resource: ResourceCard) => {
-    if (!canSelectResource(resource) || submitting) return;
-    setDiscardSelections((current) => [...current, resource]);
-  };
-  const removeDiscardSelection = (resource: ResourceCard) => {
-    setDiscardSelections((current) => {
+  const advice =
+    plan &&
+    plan.required === required &&
+    plan.options.length > 0 &&
+    plan.options.every((option) => legal(option.discard))
+      ? plan
+      : null;
+  const left = required - cards.length;
+  const adjust = (resource: ResourceCard, delta: number) => {
+    if (submitting) return;
+    setCards((current) => {
+      if (delta > 0) {
+        if (
+          current.length >= required ||
+          current.filter((r) => r === resource).length >= (hand[resource] ?? 0)
+        )
+          return current;
+        return [...current, resource];
+      }
       const index = current.lastIndexOf(resource);
-      if (index === -1) return current;
-      return [...current.slice(0, index), ...current.slice(index + 1)];
+      return current.filter((_, i) => i !== index);
     });
   };
-  const groupedDiscardSelections = RESOURCE_ORDER.map((resource) => ({
-    resource,
-    count: selectedResourceCount(resource),
-  })).filter(({ count }) => count > 0);
 
   return (
     <Dialog
@@ -77,65 +79,89 @@ export default function DiscardPlannerDialog({
       className="discard-planner"
       maxWidth="xs"
       fullWidth
+      aria-labelledby="discard-planner-title"
     >
-      <DialogTitle>
-        {isZh ? "掷出 7 点 · 请选择弃牌" : "Select Your Discards"}
-        <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+      <DialogTitle id="discard-planner-title">
+        <span>{isZh ? "掷出 7 点 · 请选择弃牌" : "Select your discards"}</span>
+        <small aria-live="polite" className={left === 0 ? "is-complete" : ""}>
           {isZh
-            ? `已选择 ${selectedCount} / ${remainingDiscardCount} 张`
-            : `${selectedCount} of ${remainingDiscardCount} selected`}
-        </Typography>
+            ? `已选 ${cards.length} / ${required} 张`
+            : `${cards.length} / ${required} selected`}
+        </small>
       </DialogTitle>
       <DialogContent>
-        <div className="discard-summary">
-          {groupedDiscardSelections.length > 0 && (
-            <div className="selected-discard-list">
-              {groupedDiscardSelections.map(({ resource, count }) => (
-                <Button
-                  key={resource}
-                  variant="outlined"
-                  className="selected-discard-chip"
-                  onClick={() => removeDiscardSelection(resource)}
-                  disabled={submitting}
+        {advice ? (
+          <DiscardAdvice
+            key={advice.state_index}
+            plan={advice}
+            onApply={setCards}
+            disabled={submitting}
+          />
+        ) : (
+          loadingPlan && (
+            <p role="status">
+              {isZh ? "教练正在比较弃牌组合…" : "Comparing discard plans…"}
+            </p>
+          )
+        )}
+        <div className="discard-columns">
+          <span>{isZh ? "手牌" : "Hand"}</span>
+          <span>{isZh ? "弃掉" : "Discard"}</span>
+          <span>{isZh ? "保留" : "Keep"}</span>
+        </div>
+        {RESOURCE_ORDER.filter((r) => hand[r]).map((r) => {
+          const available = hand[r] ?? 0;
+          const selected = cards.filter((card) => card === r).length;
+          const name = resourceName(r, locale);
+          return (
+            <div className="discard-columns discard-row" key={r}>
+              <span className="discard-card-name">
+                <CardArt face={r} />
+                {name} ×{available}
+              </span>
+              <div className="discard-stepper">
+                <button
+                  type="button"
+                  aria-label={
+                    isZh ? `少弃 1 张${name}` : `Discard one less ${name}`
+                  }
+                  disabled={submitting || selected === 0}
+                  onClick={() => adjust(r, -1)}
                 >
-                  {resourceName(resource, locale)} ×{count}
-                </Button>
-              ))}
+                  −
+                </button>
+                <strong className={selected ? "is-selected" : ""}>
+                  {selected}
+                </strong>
+                <button
+                  type="button"
+                  aria-label={
+                    isZh ? `多弃 1 张${name}` : `Discard one more ${name}`
+                  }
+                  disabled={submitting || !left || selected >= available}
+                  onClick={() => adjust(r, 1)}
+                >
+                  +
+                </button>
+              </div>
+              <b>{available - selected}</b>
             </div>
-          )}
-        </div>
-        <div className="resource-grid">
-          {RESOURCE_ORDER.filter(
-            (resource) => discardResourceCounts[resource] != null,
-          ).map((resource) => (
-            <Button
-              key={resource}
-              variant="contained"
-              className="resource-button"
-              onClick={() => addDiscardSelection(resource)}
-              disabled={submitting || !canSelectResource(resource)}
-              style={{
-                borderLeft: `4px solid ${RESOURCE_COLORS[resource]}`,
-                background: "rgba(255, 255, 255, 0.06)",
-                color: "#f4f1ea",
-              }}
-            >
-              <Typography variant="body2">
-                <strong>{resourceName(resource, locale)}</strong>
-                <br />
-                <span className="resource-meta tabular-nums">
-                  {selectedResourceCount(resource)}/
-                  {discardResourceCounts[resource]}
-                </span>
-              </Typography>
-            </Button>
-          ))}
-        </div>
+          );
+        })}
+        <p className="discard-hint" aria-live="polite">
+          {left
+            ? isZh
+              ? `还需选择 ${left} 张`
+              : `Select ${left} more`
+            : isZh
+              ? "可以继续调整，确认后才会弃牌。"
+              : "Adjust if needed. Only Confirm discards your cards."}
+        </p>
       </DialogContent>
       <DialogActions>
         <Button
-          onClick={() => setDiscardSelections([])}
-          disabled={submitting || selectedCount === 0}
+          onClick={() => setCards([])}
+          disabled={submitting || !cards.length}
         >
           {isZh ? "清空" : "Clear"}
         </Button>
@@ -145,8 +171,8 @@ export default function DiscardPlannerDialog({
         <Button
           variant="contained"
           color="primary"
-          onClick={() => onConfirm(discardSelections)}
-          disabled={submitting || selectedCount !== remainingDiscardCount}
+          onClick={() => onConfirm(cards)}
+          disabled={submitting || !legal(cards)}
         >
           {isZh ? "确认弃牌" : "Confirm"}
         </Button>

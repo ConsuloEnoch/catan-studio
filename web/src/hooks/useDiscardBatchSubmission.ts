@@ -32,6 +32,7 @@ export function useDiscardBatchSubmission() {
         for (const resource of resources) {
           const action: GameAction = [humanColor, discardActionType, resource];
           nextGameState = await postAction(gameId, stateIndex, action);
+          if (nextGameState.version_available === false) return nextGameState;
           stateIndex = nextGameState.state_index;
         }
 

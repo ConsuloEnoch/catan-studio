@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SearchSnapshot } from "../utils/api.types";
+import type { CoachStrategy, SearchSnapshot } from "../utils/api.types";
 import {
   getSearch,
   resumeSearch,
@@ -18,16 +18,20 @@ export function useSearchStream({
   gameId,
   enabled,
   stateIndex,
+  strategy = "stable",
 }: {
   gameId: string | undefined;
   enabled: boolean;
   stateIndex: number | undefined;
+  strategy?: CoachStrategy;
 }): {
   snapshot: SearchSnapshot | null;
   stop: () => void;
   resume: (() => void) | undefined;
 } {
   const [snapshot, setSnapshot] = useState<SearchSnapshot | null>(null);
+  const key = `${gameId}/${stateIndex}/${strategy}`;
+  const [snapshotKey, setSnapshotKey] = useState("");
   const [paused, setPaused] = useState(false);
   const held = useRef(false);
   const jobRef = useRef<string | undefined>(undefined);
@@ -104,6 +108,7 @@ export function useSearchStream({
           const first = await startSearch(currentGame, {
             mode: "continuous",
             state_index: index,
+            strategy,
           });
           if (generation.current !== gen || held.current) {
             void Promise.resolve(
@@ -121,7 +126,7 @@ export function useSearchStream({
         }
       }
     })();
-  }, [poll]);
+  }, [poll, strategy]);
 
   useEffect(() => {
     if (!enabled || !gameId || stateIndex === undefined) {
@@ -133,12 +138,14 @@ export function useSearchStream({
     held.current = false;
     setPaused(false);
     jobRef.current = undefined;
+    setSnapshotKey(key);
     setSnapshot(null);
     (async () => {
       try {
         const first = await startSearch(gameId, {
           mode: "continuous",
           state_index: stateIndex,
+          strategy,
         });
         if (generation.current !== gen) {
           void Promise.resolve(
@@ -173,7 +180,11 @@ export function useSearchStream({
         );
       }
     };
-  }, [enabled, gameId, poll, stateIndex]);
+  }, [enabled, gameId, poll, stateIndex, strategy, key]);
 
-  return { snapshot, stop, resume: paused ? resume : undefined };
+  return {
+    snapshot: enabled && snapshotKey === key ? snapshot : null,
+    stop,
+    resume: paused ? resume : undefined,
+  };
 }

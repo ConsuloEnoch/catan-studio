@@ -1,8 +1,39 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { toEdgeId } from "./Edge";
 
 import { makeGameState } from "../test/fixtures";
 import Board from "./Board";
+
+afterEach(cleanup);
+
+test("a narrow board keeps a playable road reachable in either endpoint order", () => {
+  const onBuild = vi.fn();
+  const gameState = makeGameState();
+  gameState.edges[0].color = null;
+  const { container } = render(
+    <Board
+      width={360}
+      height={530}
+      replayMode={false}
+      show
+      gameState={gameState}
+      isMovingRobber={false}
+      buildOnNodeClick={() => () => {}}
+      handleTileClick={() => {}}
+      buildOnEdgeClick={(_, action) => () => onBuild(action)}
+      edgeActions={{ [toEdgeId([1, 0])]: ["BLUE", "BUILD_ROAD", [1, 0]] }}
+    />,
+  );
+  const edge = container.querySelector(".edge.build-target")!;
+  expect(edge.querySelector(".pulse")).not.toBeNull();
+  fireEvent.click(edge);
+  expect(onBuild).toHaveBeenCalledExactlyOnceWith([
+    "BLUE",
+    "BUILD_ROAD",
+    [1, 0],
+  ]);
+});
 
 test("renders the nested tile, node, and edge shapes emitted by GameEncoder", () => {
   const gameState = makeGameState();

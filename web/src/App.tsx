@@ -7,6 +7,7 @@ import Fade from "@mui/material/Fade";
 import { LocaleProvider } from "./i18n";
 import GameScreen from "./pages/GameScreen";
 import HomePage from "./pages/HomePage";
+import RoomsPage from "./pages/RoomsPage";
 import ReplayScreen from "./pages/ReplayScreen";
 import { StateProvider } from "./store";
 
@@ -128,6 +129,7 @@ function App() {
           >
             <GameSession>
               <Routes>
+                <Route path="/rooms/:gameId?" element={<RoomsPage />} />
                 <Route
                   path="/games/:gameId/states/:stateIndex"
                   element={<GameScreen replayMode={true} />}

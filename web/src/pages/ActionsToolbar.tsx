@@ -5,9 +5,8 @@ import React, {
   useContext,
   useCallback,
 } from "react";
-import memoize from "fast-memoize";
 import { Button } from "@mui/material";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import BuildIcon from "@mui/icons-material/Build";
 import NavigateNextIcon from "@mui/icons-material/NavigateNext";
@@ -28,7 +27,6 @@ import ResourceSelector from "../components/ResourceSelector";
 import DiscardPlannerDialog from "../components/DiscardPlannerDialog";
 import TradeDecision from "../components/TradeDecision";
 import TradeOfferDialog from "../components/TradeOfferDialog";
-import { dispatchSnackbar } from "../components/Snackbar";
 import { resourceName, useLocale } from "../i18n";
 import { store } from "../store";
 import ACTIONS from "../actions";
@@ -38,8 +36,9 @@ import type {
   MaritimeTradeAction,
   ResourceCard,
 } from "../utils/api.types";
-import { getHumanColor, playerKey } from "../utils/stateUtils";
-import { postAction } from "../utils/apiClient";
+import { getHumanColor, isPlayersTurn, playerKey } from "../utils/stateUtils";
+import { getState } from "../utils/apiClient";
+import { RoomActions, usePlayAction } from "../hooks/usePlayAction";
 import { useDiscardBatchSubmission } from "../hooks/useDiscardBatchSubmission";
 import { RESOURCE_ORDER } from "../utils/resources";
 import {
@@ -50,27 +49,25 @@ import {
 
 import "./ActionsToolbar.scss";
 
-function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
+function PlayButtons({ analysis, loadingPlan }: { analysis?: LiveAnalysis | null; loadingPlan?: boolean }) {
   const { gameId } = useParams();
   const { locale, isZh } = useLocale();
   if (!gameId) {
     return null;
   }
   const { state, dispatch } = useContext(store);
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
+  const { enqueueSnackbar } = useSnackbar();
   const [resourceSelectorOpen, setResourceSelectorOpen] = useState(false);
   const [discardPlannerOpen, setDiscardPlannerOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const { isSubmitting, submitDiscardBatch } = useDiscardBatchSubmission();
 
   const stateIndex = state.gameState!.state_index;
+  const send = useContext(RoomActions);
+  const play = usePlayAction();
   const carryOutAction = useCallback(
-    memoize((action?: GameAction) => async () => {
-      const gameState = await postAction(gameId, stateIndex, action);
-      dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, gameState, locale);
-    }),
-    [enqueueSnackbar, closeSnackbar, gameId, stateIndex, dispatch, locale],
+    (action: GameAction) => () => play(action),
+    [play],
   );
 
   const {
@@ -123,39 +120,21 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
   const handleResourceSelection = useCallback(
     async (selectedResources: ResourceCard | ResourceCard[]) => {
       setResourceSelectorOpen(false);
-      let nextGameState;
-      let action: GameAction;
       if (isPlayingMonopoly) {
-        action = [
+        await play([
           humanColor,
           "PLAY_MONOPOLY",
           selectedResources as ResourceCard,
-        ];
-        nextGameState = await postAction(gameId, stateIndex, action);
+        ]);
       } else if (isPlayingYearOfPlenty) {
-        action = [
+        await play([
           humanColor,
           "PLAY_YEAR_OF_PLENTY",
           selectedResources as [ResourceCard] | [ResourceCard, ResourceCard],
-        ];
-        nextGameState = await postAction(gameId, stateIndex, action);
-      } else {
-        return;
+        ]);
       }
-      dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState, locale);
     },
-    [
-      gameId,
-      stateIndex,
-      humanColor,
-      dispatch,
-      enqueueSnackbar,
-      closeSnackbar,
-      isPlayingMonopoly,
-      isPlayingYearOfPlenty,
-      locale,
-    ],
+    [play, humanColor, isPlayingMonopoly, isPlayingYearOfPlenty],
   );
   const handleOpenResourceSelector = useCallback(() => {
     setResourceSelectorOpen(true);
@@ -166,44 +145,47 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
   const handleDiscardSelection = useCallback(
     async (resources: ResourceCard[]) => {
       setDiscardPlannerOpen(false);
-      const nextGameState = await submitDiscardBatch({
-        discardActionType,
-        gameId,
-        stateIndex,
-        humanColor,
-        resources,
-      });
-      dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
-      dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextGameState, locale);
+      if (send) {
+        return send(stateIndex, resources.map((resource) => [humanColor, discardActionType, resource]));
+      }
+      try {
+        const nextGameState = await submitDiscardBatch({
+          discardActionType,
+          gameId,
+          stateIndex,
+          humanColor,
+          resources,
+        });
+        dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
+      } catch {
+        // A partial batch may have committed already. Never replay it blindly.
+        const latest = await getState(gameId).catch(() => null);
+        if (latest) dispatch({ type: ACTIONS.SET_GAME_STATE, data: latest });
+        enqueueSnackbar(
+          locale === "zh"
+            ? latest ? "弃牌提交中断，已同步最新手牌。" : "无法同步手牌，请刷新后查看。"
+            : latest ? "Submission interrupted. Hand refreshed." : "Reload to check your hand.",
+          { variant: "warning" },
+        );
+      }
     },
     [
       discardActionType,
+      send,
       gameId,
       stateIndex,
       humanColor,
       submitDiscardBatch,
       dispatch,
       enqueueSnackbar,
-      closeSnackbar,
       locale,
     ],
   );
   const setIsPlayingYearOfPlenty = useCallback(() => {
     dispatch({ type: ACTIONS.SET_IS_PLAYING_YEAR_OF_PLENTY });
   }, [dispatch]);
-  const playRoadBuilding = useCallback(async () => {
-    const action: GameAction = [humanColor, "PLAY_ROAD_BUILDING", null];
-    const next = await postAction(gameId, stateIndex, action);
-    dispatch({ type: ACTIONS.PLAY_ROAD_BUILDING });
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
-  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
-  const playKnightCard = useCallback(async () => {
-    const action: GameAction = [humanColor, "PLAY_KNIGHT_CARD", null];
-    const next = await postAction(gameId, stateIndex, action);
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
-  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
+  const playRoadBuilding = carryOutAction([humanColor, "PLAY_ROAD_BUILDING", null]);
+  const playKnightCard = carryOutAction([humanColor, "PLAY_KNIGHT_CARD", null]);
 
   const useItems = [
     {
@@ -238,12 +220,7 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
           )
           .map((a) => a[1]),
   );
-  const buyDevCard = useCallback(async () => {
-    const action: GameAction = [humanColor, "BUY_DEVELOPMENT_CARD", null];
-    const next = await postAction(gameId, stateIndex, action);
-    dispatch({ type: ACTIONS.SET_GAME_STATE, data: next });
-    dispatchSnackbar(enqueueSnackbar, closeSnackbar, next, locale);
-  }, [gameId, stateIndex, dispatch, enqueueSnackbar, closeSnackbar, humanColor, locale]);
+  const buyDevCard = carryOutAction([humanColor, "BUY_DEVELOPMENT_CARD", null]);
   const setIsBuildingSettlement = useCallback(() => {
     dispatch({ type: ACTIONS.SET_IS_BUILDING_SETTLEMENT });
   }, [dispatch]);
@@ -286,6 +263,7 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
     return counts;
   }, emptyCounts());
   const canOfferTrade =
+    !isRoadBuilding &&
     gameState.current_prompt === "PLAY_TURN" &&
     Boolean(gameState.player_state[`${key}_HAS_ROLLED`]) &&
     !gameState.is_initial_build_phase &&
@@ -354,17 +332,19 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
             ? "结束回合"
             : "END";
 
+  if (gameState.viewer_color && (gameState.is_initial_build_phase || isRoadBuilding)) {
+    return <span className="placement-hint">
+      {gameState.current_prompt === "BUILD_INITIAL_SETTLEMENT"
+        ? (isZh ? "点选亮起的交叉口放置村庄" : "Tap a highlighted corner to settle")
+        : (isZh ? "点选亮起的路段修路" : "Tap a highlighted edge to build")}
+    </span>;
+  }
+  if (decidingTrade) {
+    return <TradeDecision gameState={gameState} analysis={analysis} onAct={play} />;
+  }
+
   return (
     <>
-      {decidingTrade && (
-        <TradeDecision
-          gameState={gameState}
-          analysis={analysis}
-          onAct={(action) => {
-            void carryOutAction(action)();
-          }}
-        />
-      )}
       <OptionsButton
         disabled={playableDevCardTypes.size === 0 || isPlayingDevCard}
         menuListId="use-menu-list"
@@ -382,7 +362,7 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
         {isZh ? "建造" : "Buy"}
       </OptionsButton>
       <OptionsButton
-        disabled={tradeItems.length === 0 || isPlayingDevCard || decidingTrade}
+        disabled={tradeItems.length === 0 || isPlayingDevCard}
         menuListId="trade-menu-list"
         icon={<AccountBalanceIcon />}
         items={tradeItems}
@@ -394,8 +374,7 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
         disabled={
           gameState.is_initial_build_phase ||
           isRoadBuilding ||
-          isSubmitting ||
-          decidingTrade
+          isSubmitting
         }
         variant="contained"
         color="primary"
@@ -432,11 +411,16 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
         onOffer={submitOffer}
       />
       <DiscardPlannerDialog
+        key={stateIndex}
+        loadingPlan={loadingPlan}
         open={discardPlannerOpen}
         onClose={() => setDiscardPlannerOpen(false)}
         onConfirm={handleDiscardSelection}
         remainingDiscardCount={gameState.current_discard_count}
         discardResourceCounts={getDiscardResourceCounts()}
+        plan={isDiscard && analysis?.seat === humanColor && analysis.discard_plan?.state_index === stateIndex
+          ? analysis.discard_plan
+          : null}
         submitting={isSubmitting}
       />
     </>
@@ -445,14 +429,19 @@ function PlayButtons({ analysis }: { analysis?: LiveAnalysis | null }) {
 
 export default function ActionsToolbar({
   isBotThinking,
+  remaining = 0,
   replayMode,
   analysis,
+  loadingPlan,
 }: {
   isBotThinking: boolean;
+  remaining?: number;
   replayMode: boolean;
   analysis?: LiveAnalysis | null;
+  loadingPlan?: boolean;
 }) {
   const { state, dispatch } = useContext(store);
+  const { isZh } = useLocale();
   const { gameState } = state;
   if (gameState === null) {
     return null;
@@ -464,14 +453,17 @@ export default function ActionsToolbar({
     });
   }, [dispatch]);
 
-  const botsTurn = gameState.bot_colors.includes(gameState.current_color);
+  const waiting = !isPlayersTurn(gameState) || Boolean(gameState.winning_color);
+  const showTrade = waiting && (gameState.current_prompt === "DECIDE_TRADE" ||
+    gameState.current_prompt === "DECIDE_ACCEPTEES");
   const humanColor = getHumanColor(gameState);
   return (
     <div className="bottom-dock">
       <div className="state-summary">
         <Hidden breakpoint={{ size: "md", direction: "up" }}>
-          <Button className="open-drawer-btn" onClick={openLeftDrawer}>
-            <ChevronLeftIcon />
+          <Button className="open-drawer-btn" onClick={openLeftDrawer}
+            aria-label={isZh ? "玩家和行动日志" : "Players and action log"}>
+            <PeopleAltOutlinedIcon />
           </Button>
         </Hidden>
         {humanColor && (
@@ -482,10 +474,13 @@ export default function ActionsToolbar({
         )}
       </div>
       <div className="actions-toolbar">
-        {!(botsTurn || gameState.winning_color) && !replayMode && (
-          <PlayButtons analysis={analysis} />
+        {remaining > 0 && !showTrade && <div className="prompt">
+          {isZh ? `正在播放 · 还有 ${remaining} 步` : `Playing moves · ${remaining} left`}
+        </div>}
+        {!remaining && !waiting && !replayMode && (
+          <PlayButtons analysis={analysis} loadingPlan={loadingPlan} />
         )}
-        {(botsTurn || gameState.winning_color) && (
+        {(!remaining || showTrade) && waiting && (
           <Prompt gameState={gameState} isBotThinking={isBotThinking} />
         )}
       </div>
@@ -515,7 +510,7 @@ function OptionsButton({
   disabled,
 }: OptionsButtonProps) {
   const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLAnchorElement>(null);
+  const anchorRef = useRef<HTMLButtonElement>(null);
 
   const handleToggle = () => {
     setOpen((prevOpen) => !prevOpen);
@@ -550,7 +545,7 @@ function OptionsButton({
       <Button
         disabled={disabled}
         ref={anchorRef}
-        href="#"
+        type="button"
         aria-controls={open ? menuListId : undefined}
         aria-haspopup="true"
         variant="contained"

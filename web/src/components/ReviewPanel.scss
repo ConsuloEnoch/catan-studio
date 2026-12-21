@@ -23,6 +23,19 @@
   border: 1px solid rgba(224, 179, 84, 0.25);
 }
 
+.review-summary {
+  display: flex;
+  justify-content: space-between;
+  color: variables.$text-secondary;
+  font-size: 0.78rem;
+  strong {
+    color: variables.$gold-bright;
+    font-weight: 700;
+    margin-left: 5px;
+    font-size: 1rem;
+  }
+}
+
 .review-meta,
 .review-score {
   color: variables.$text-secondary;

@@ -4,6 +4,7 @@ import { IconButton, Tooltip } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
 import { useLocale } from "../i18n";
+import BoardTheme from "./BoardTheme";
 
 import "./StudioHeader.scss";
 
@@ -29,11 +30,13 @@ export default function StudioHeader({
   center,
   actions,
   showBackHome = true,
+  homePath = "/",
 }: {
   badge?: string;
   center?: React.ReactNode;
   actions?: React.ReactNode;
   showBackHome?: boolean;
+  homePath?: string;
 }) {
   const navigate = useNavigate();
   const { isZh } = useLocale();
@@ -46,14 +49,14 @@ export default function StudioHeader({
             <IconButton
               size="small"
               className="studio-home-btn"
-              onClick={() => navigate("/")}
+              onClick={() => navigate(homePath)}
               aria-label={isZh ? "返回大厅" : "Back to Lobby"}
             >
               <HomeRoundedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
         )}
-        <div className="studio-brand" onClick={() => navigate("/")}>
+        <div className="studio-brand" onClick={() => navigate(homePath)}>
           <span className="studio-brand__mark" aria-hidden="true">
             ⬡
           </span>
@@ -68,6 +71,7 @@ export default function StudioHeader({
 
       <div className="studio-header__right">
         {actions}
+        <BoardTheme />
         <LanguageSwitchButton />
       </div>
     </header>

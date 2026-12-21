@@ -7,7 +7,8 @@ import {
   DialogTitle,
 } from "@mui/material";
 
-import { RESOURCE_COLORS, resourceName, useLocale } from "../i18n";
+import { resourceName, useLocale } from "../i18n";
+import CardArt from "./CardArt";
 import type { ResourceCard } from "../utils/api.types";
 import { RESOURCE_ORDER } from "../utils/resources";
 import {
@@ -45,10 +46,7 @@ function CounterRow({
             className={`trade-row ${count > 0 ? "is-picked" : ""}`}
           >
             <div className="trade-row__res">
-              <span
-                className="trade-row__swatch"
-                style={{ background: RESOURCE_COLORS[resource] }}
-              />
+              <CardArt face={resource} />
               <span className="trade-row__name">
                 {resourceName(resource, locale)}
               </span>

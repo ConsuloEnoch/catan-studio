@@ -1,7 +1,13 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { GridLoader } from "react-spinners";
-import { useSnackbar } from "notistack";
 import AutoGraphRoundedIcon from "@mui/icons-material/AutoGraphRounded";
 import LocalFireDepartmentRoundedIcon from "@mui/icons-material/LocalFireDepartmentRounded";
 import PsychologyRoundedIcon from "@mui/icons-material/PsychologyRounded";
@@ -13,20 +19,29 @@ import RightDrawer from "../components/RightDrawer";
 import StudioHeader from "../components/StudioHeader";
 import LiveWinBar from "../components/LiveWinBar";
 import AnalysisPanel from "../components/AnalysisPanel";
+import { DiscardChoice } from "../components/CoachAdvice";
+import { PrivateTurn, StrategySwitch } from "../components/CoachStrategy";
+import {
+  supportsGnn,
+  useCoachInfo,
+  useCoachStrategy,
+} from "../hooks/useCoachStrategy";
 import WinRateChart from "../components/WinRateChart";
-import { dispatchSnackbar } from "../components/Snackbar";
+import { ActionFeedback } from "../components/ActionFeedback";
+import ActionStrip from "../components/ActionStrip";
 import { useLocale } from "../i18n";
 import { store } from "../store";
 import ACTIONS from "../actions";
 import {
   type StateIndex,
+  branchGame,
   getAnalysis,
   getState,
   getTimeline,
   getWinProbabilities,
   postAction,
 } from "../utils/apiClient";
-import { getHumanColor } from "../utils/stateUtils";
+import { getHumanColor, isPlayersTurn } from "../utils/stateUtils";
 import type {
   LiveAnalysis,
   OpeningNodeScore,
@@ -46,14 +61,22 @@ import "./GameScreen.scss";
 function GameScreen({ replayMode }: { replayMode: boolean }) {
   const { gameId, stateIndex } = useParams();
   const navigate = useNavigate();
-  const { locale, isZh } = useLocale();
+  const { isZh } = useLocale();
   const { state, dispatch } = useContext(store);
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
 
   const [isBotThinking, setIsBotThinking] = useState(false);
   const [playMode, setPlayMode] = useState<PlayMode>("challenge");
-  const [analysis, setAnalysis] = useState<LiveAnalysis | null>(null);
-  const [winResponse, setWinData] = useState<WinProbabilitiesResponse | null>(null);
+  const [analysisResult, setAnalysis] = useState<{
+    key: string;
+    data: LiveAnalysis;
+  } | null>(null);
+  const [failedAnalysis, setFailedAnalysis] = useState("");
+  const [discardIndex, selectDiscard] = useState(0);
+  const [branching, setBranching] = useState(false);
+  const [branchError, setBranchError] = useState(false);
+  const [winResponse, setWinData] = useState<WinProbabilitiesResponse | null>(
+    null,
+  );
   const [livePoints, setLivePoints] = useState<TimelinePoint[]>([]);
   const [showWinBarOverride, setShowWinBarOverride] = useState(false);
   const [heatmapEnabled, setHeatmapEnabled] = useState(true);
@@ -68,8 +91,10 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   const [loadError, setLoadError] = useState(false);
   const route = `${gameId}/${stateIndex ?? "latest"}`;
   const ready = loadedRoute === route && state.gameState?.game.id === gameId;
-  const winData = ready && winResponse?.state_index === state.gameState?.state_index
-    ? winResponse : null;
+  const winData =
+    ready && winResponse?.state_index === state.gameState?.state_index
+      ? winResponse
+      : null;
 
   useEffect(() => {
     activeGameId.current = gameId;
@@ -124,21 +149,53 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   }, []);
 
   const coach = !replayMode && playMode === "coach";
-  const winBarHidden = !coach && !replayMode && !showWinBarOverride;
-
-  const { snapshot: search, stop, resume } = useSearchStream({
+  const info = useCoachInfo(coach);
+  const supported = supportsGnn(state.gameState);
+  const { strategy, select } = useCoachStrategy(
     gameId,
-    enabled:
-      ready && coach &&
-      state.gameState?.game.id === gameId &&
-      !state.gameState?.winning_color,
+    Boolean(supported && info?.gnn_available),
+  );
+  const unavailable =
+    !replayMode && state.gameState?.version_available === false;
+  const publicPosition =
+    ready &&
+    Boolean(
+      state.gameState &&
+      (isPlayersTurn(state.gameState) ||
+        state.gameState.is_initial_build_phase),
+    );
+  const canAnalyze =
+    publicPosition && coach && !unavailable && !state.gameState?.winning_color;
+  const analysisKey = `${gameId}/${state.gameState?.state_index}/${strategy}`;
+  const analysis =
+    canAnalyze && analysisResult?.key === analysisKey
+      ? analysisResult.data
+      : null;
+  const winBarHidden = !coach && !replayMode && !showWinBarOverride;
+  const isOpeningSettlement = Boolean(
+    state.gameState?.is_initial_build_phase &&
+    state.gameState?.current_prompt === "BUILD_INITIAL_SETTLEMENT",
+  );
+
+  const {
+    snapshot: search,
+    stop,
+    resume,
+  } = useSearchStream({
+    gameId,
+    strategy,
+    enabled: canAnalyze && !isOpeningSettlement && state.gameState?.current_prompt !== "DISCARD",
     stateIndex: state.gameState?.state_index,
   });
-  const snapshot = search?.state_index === state.gameState?.state_index ? search : null;
+  const snapshot =
+    !isOpeningSettlement && search?.state_index === state.gameState?.state_index
+      ? search
+      : null;
 
   useEffect(() => {
     setHoverAction(null);
-  }, [state.gameState?.state_index]);
+    selectDiscard(0);
+  }, [analysisKey]);
 
   // Load initial timeline points once per game so live chart has full history.
   useEffect(() => {
@@ -163,7 +220,9 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   useEffect(() => {
     if (
       !gameId ||
-      winBarHidden || !ready || !state.gameState ||
+      winBarHidden ||
+      !ready ||
+      !state.gameState ||
       state.gameState.game.id !== gameId
     ) {
       return;
@@ -203,45 +262,50 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [winBarHidden, ready, gameId, replayMode, state.gameState?.game.id, state.gameState?.state_index]);
+  }, [
+    winBarHidden,
+    ready,
+    gameId,
+    replayMode,
+    state.gameState?.game.id,
+    state.gameState?.state_index,
+  ]);
 
   useEffect(() => {
-    if (
-      !gameId ||
-      replayMode ||
-      playMode !== "coach" ||
-      !ready ||
-      !state.gameState ||
-      state.gameState.game.id !== gameId ||
-      state.gameState.winning_color
-    ) {
+    if (!gameId || !canAnalyze || !state.gameState) {
       return;
     }
     let cancelled = false;
     setAnalysis(null);
+    setFailedAnalysis("");
     const ply = state.gameState.state_index;
     (async () => {
       try {
-        const result = await getAnalysis(gameId, ply);
+        const result =
+          strategy === "gnn"
+            ? await getAnalysis(gameId, ply, strategy)
+            : await getAnalysis(gameId, ply);
         if (!cancelled) {
-          setAnalysis(result);
+          setAnalysis({ key: analysisKey, data: result });
         }
       } catch {
         if (!cancelled) {
           setAnalysis(null);
+          setFailedAnalysis(analysisKey);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [ready, gameId, replayMode, playMode, state.gameState]);
+  }, [canAnalyze, gameId, strategy, analysisKey, state.gameState]);
 
   useEffect(() => {
     if (!gameId) return;
     let cancelled = false;
     setLoadedRoute(null);
     setLoadError(false);
+    setBranchError(false);
     setIsBotThinking(false);
     getState(gameId, stateIndex as StateIndex)
       .then((gameState) => {
@@ -263,7 +327,8 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
 
   useEffect(() => {
     if (
-      ready && gameId &&
+      ready &&
+      gameId &&
       !replayMode &&
       state.gameState?.game.id === gameId &&
       state.gameState?.winning_color !== null &&
@@ -282,9 +347,11 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
 
   useEffect(() => {
     if (
-      !ready || !state.gameState ||
+      !ready ||
+      !state.gameState ||
       state.gameState.game.id !== gameId ||
       replayMode ||
+      unavailable ||
       !gameId ||
       botRequest.current?.gameId === gameId
     ) {
@@ -321,9 +388,6 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
             }
             finishRequest();
             dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextState });
-            if (getHumanColor(nextState)) {
-              dispatchSnackbar(enqueueSnackbar, closeSnackbar, nextState, locale);
-            }
           }, presentationDelay);
         } catch {
           if (botRequest.current === request) setLoadError(true);
@@ -337,36 +401,20 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
     replayMode,
     state.gameState,
     dispatch,
-    enqueueSnackbar,
-    closeSnackbar,
     presentationDelay,
-    locale,
+    unavailable,
   ]);
 
-  // Merge live progressive search updates into opening heatmap badges when active.
+  // Keep opening heatmap badges locked to the board heuristic instead of raw GBDT search.
   const openingNodesForBoard: OpeningNodeScore[] | undefined = useMemo(() => {
     if (!heatmapEnabled || !winData?.is_opening_settlement) {
       return undefined;
     }
-    if (!coach && !replayMode) {
+    if (!publicPosition || (!coach && !replayMode)) {
       return undefined;
     }
-    const base = winData.opening_nodes;
-    if (!snapshot || snapshot.source !== "search") {
-      return base;
-    }
-    const searchMap = new Map(
-      snapshot.lines.map((line) => [line.action, line]),
-    );
-    const updated = base.map((item) => {
-      const hit = searchMap.get(item.action);
-      return hit
-        ? { ...item, win_probability: hit.win_probability, loss: hit.loss }
-        : item;
-    });
-    updated.sort((a, b) => b.win_probability - a.win_probability || a.rank - b.rank);
-    return updated.map((item, idx) => ({ ...item, rank: idx + 1 }));
-  }, [heatmapEnabled, winData, coach, replayMode, snapshot]);
+    return winData.opening_nodes;
+  }, [heatmapEnabled, winData, coach, replayMode, publicPosition]);
 
   const handleHoverNode = useCallback((nodeId: number | null) => {
     setHoverAction(nodeId !== null ? `BUILD_SETTLEMENT ${nodeId}` : null);
@@ -375,8 +423,12 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   if (loadError) {
     return (
       <main className="studio-loading" role="alert">
-        {isZh ? "对局已变化或读取失败。" : "Game changed or could not be loaded."}
-        <button onClick={() => window.location.reload()}>{isZh ? "重新加载" : "Reload"}</button>
+        {isZh
+          ? "对局已变化或读取失败。"
+          : "Game changed or could not be loaded."}
+        <button onClick={() => window.location.reload()}>
+          {isZh ? "重新加载" : "Reload"}
+        </button>
       </main>
     );
   }
@@ -389,6 +441,49 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   }
 
   const gameState = state.gameState;
+  if (unavailable && gameId) {
+    const fork = async () => {
+      setBranching(true);
+      setBranchError(false);
+      try {
+        const result = await branchGame(gameId, gameState.state_index, true);
+        if (activeGameId.current === gameId)
+          navigate(`/games/${result.game_id}`);
+      } catch {
+        setBranchError(true);
+        setBranching(false);
+      }
+    };
+    return (
+      <main className="studio-loading version-blocked">
+        <p role="alert">
+          {isZh
+            ? "原模型不可用。恢复对应版本后可续局，或另存为稳定版分叉。"
+            : "The original model is unavailable. Restore it to resume or create a stable branch."}
+        </p>
+        <button
+          className="studio-action-btn is-primary"
+          type="button"
+          disabled={branching}
+          onClick={fork}
+        >
+          {isZh ? "分叉到稳定版" : "Branch with stable model"}
+        </button>
+        <button
+          className="studio-action-btn"
+          type="button"
+          onClick={() => navigate(`/replays/${gameId}`)}
+        >
+          {isZh ? "查看历史报告" : "View saved reports"}
+        </button>
+        {branchError && (
+          <p role="alert">
+            {isZh ? "分叉失败，请重试。" : "Could not branch. Try again."}
+          </p>
+        )}
+      </main>
+    );
+  }
   const stageBadge = gameState.is_initial_build_phase
     ? isZh
       ? "开局选点阶段"
@@ -400,6 +495,8 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
   const humanColor = getHumanColor(gameState);
 
   return (
+    <DiscardChoice.Provider value={[discardIndex, selectDiscard]}>
+    <ActionFeedback game={gameState}>
     <main className={`game-screen ${coach ? "has-right-drawer" : ""}`}>
       <StudioHeader
         badge={stageBadge}
@@ -418,6 +515,20 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
         actions={
           !replayMode ? (
             <>
+              {coach && (
+                <button
+                  type="button"
+                  className="studio-action-btn open-analysis"
+                  onClick={() =>
+                    dispatch({
+                      type: ACTIONS.SET_RIGHT_DRAWER_OPENED,
+                      data: true,
+                    })
+                  }
+                >
+                  {isZh ? "建议" : "Advice"}
+                </button>
+              )}
               {gameState.is_initial_build_phase && (
                 <button
                   type="button"
@@ -443,10 +554,16 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
                 onClick={() => {
                   if (!coach) {
                     changePlayMode("coach");
-                    dispatch({ type: ACTIONS.SET_RIGHT_DRAWER_OPENED, data: true });
+                    dispatch({
+                      type: ACTIONS.SET_RIGHT_DRAWER_OPENED,
+                      data: true,
+                    });
                   } else {
                     changePlayMode("challenge");
-                    dispatch({ type: ACTIONS.SET_RIGHT_DRAWER_OPENED, data: false });
+                    dispatch({
+                      type: ACTIONS.SET_RIGHT_DRAWER_OPENED,
+                      data: false,
+                    });
                   }
                 }}
               >
@@ -475,6 +592,7 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
       />
 
       <div className="game-workspace">
+        {!replayMode && <ActionStrip game={gameState} />}
         <div className="board-stage">
           <ZoomableBoard
             replayMode={replayMode}
@@ -486,7 +604,10 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
           <ActionsToolbar
             isBotThinking={isBotThinking}
             replayMode={replayMode}
-            analysis={coach ? analysis : null}
+            loadingPlan={canAnalyze && !analysis && failedAnalysis !== analysisKey}
+            analysis={
+              analysis?.private_turn || snapshot?.private_turn ? null : analysis
+            }
           />
         </div>
       </div>
@@ -520,14 +641,38 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
           </div>
           <div className="drawer-tab-body">
             {rightTab === "coach" ? (
-              <AnalysisPanel
-                analysis={analysis}
-                snapshot={snapshot}
-                openingNodes={winData?.opening_nodes}
-                onStop={stop}
-                onResume={resume}
-                onHoverAction={setHoverAction}
-              />
+              <>
+                <StrategySwitch
+                  strategy={strategy}
+                  select={select}
+                  info={info}
+                  active={snapshot?.strategy ?? analysis?.strategy}
+                  supported={supported}
+                  opening={isOpeningSettlement}
+                />
+                {!publicPosition ? (
+                  <PrivateTurn />
+                ) : failedAnalysis === analysisKey && !snapshot ? (
+                  <p role="alert" className="panel-error">
+                    {strategy === "gnn"
+                      ? isZh
+                        ? "GNN 分析暂不可用，可切换到稳定版。"
+                        : "GNN analysis unavailable. You can switch to Stable."
+                      : isZh
+                        ? "无法分析当前局面，请重新开启教练。"
+                        : "Analysis unavailable. Reopen the coach to retry."}
+                  </p>
+                ) : (
+                  <AnalysisPanel
+                    analysis={analysis}
+                    snapshot={snapshot}
+                    openingNodes={winData?.opening_nodes}
+                    onStop={stop}
+                    onResume={resume}
+                    onHoverAction={setHoverAction}
+                  />
+                )}
+              </>
             ) : (
               <div className="live-trend-wrap">
                 <header className="panel-heading">
@@ -551,6 +696,8 @@ function GameScreen({ replayMode }: { replayMode: boolean }) {
         </RightDrawer>
       )}
     </main>
+    </ActionFeedback>
+    </DiscardChoice.Provider>
   );
 }
 

@@ -2,23 +2,29 @@ import { Paper } from "@mui/material";
 
 import { resourceShort, useLocale } from "../i18n";
 import { type Card, type PlayerState } from "../utils/api.types";
+import cn from "classnames";
+import { HandChange, useHandChanges } from "./HandFeedback";
+import CardArt from "./CardArt";
 
 import "./PlayerStateBox.scss";
 
 export default function ResourceCards({
   playerState,
   playerKey,
+  faceDown = false,
 }: {
   playerState: PlayerState;
   playerKey: string;
+  faceDown?: boolean;
 }) {
   const { locale, isZh } = useLocale();
+  const changes = useHandChanges();
   const amount = (card: Card) => {
     const value = playerState[`${playerKey}_${card}_IN_HAND`];
     return typeof value === "number" ? value : undefined;
   };
 
-  if (amount("WOOD") === undefined) {
+  if (faceDown || amount("WOOD") === undefined) {
     return (
       <FaceDownCards
         resources={Number(
@@ -41,8 +47,16 @@ export default function ResourceCards({
 
   const devEntries: Array<{ key: Card; tag: string; title: string }> = [
     { key: "VICTORY_POINT", tag: "VP", title: isZh ? "胜利点卡" : "VP Card" },
-    { key: "KNIGHT", tag: isZh ? "骑" : "KN", title: isZh ? "骑士卡" : "Knight" },
-    { key: "MONOPOLY", tag: isZh ? "垄" : "MO", title: isZh ? "垄断卡" : "Monopoly" },
+    {
+      key: "KNIGHT",
+      tag: isZh ? "骑" : "KN",
+      title: isZh ? "骑士卡" : "Knight",
+    },
+    {
+      key: "MONOPOLY",
+      tag: isZh ? "垄" : "MO",
+      title: isZh ? "垄断卡" : "Monopoly",
+    },
     {
       key: "YEAR_OF_PLENTY",
       tag: isZh ? "丰" : "YP",
@@ -55,40 +69,52 @@ export default function ResourceCards({
     },
   ];
 
-  const hasAnyRes = resEntries.some((item) => (amount(item.key) ?? 0) > 0);
-  const hasAnyDev = devEntries.some((item) => (amount(item.key) ?? 0) > 0);
+  const visible = ({ key }: { key: Card }) => !!amount(key) || !!changes[key];
+  const hasAnyRes = resEntries.some(visible);
+  const hasAnyDev = devEntries.some(visible);
+  function renderCard({
+    key,
+    title,
+    tag,
+    cls,
+  }: {
+    key: Card;
+    title: string;
+    tag?: string;
+    cls?: string;
+  }) {
+    const count = amount(key) ?? 0;
+    const change = changes[key];
+    return (
+      <div
+        key={key + "-" + (change?.step ?? 0)}
+        className={cn(cls ?? "dev-cards", "center-text card", {
+          "hand-gain": change && change.count > 0,
+          "hand-loss": change && change.count < 0,
+          "hand-spent": count === 0,
+        })}
+        title={`${title}: ${count}`}
+      >
+        {change && <HandChange card={key} change={change} />}
+        <Paper>
+          <CardArt face={key} />
+          <span className="tabular-nums">{count}</span>
+          <span className="card-micro">
+            {tag ?? resourceShort(key, locale)}
+          </span>
+        </Paper>
+      </div>
+    );
+  }
 
   return (
-    <div className="resource-cards" title={isZh ? "手牌资源" : "Resource Cards"}>
-      {resEntries.map(({ key, cls, title }) => {
-        const count = amount(key) ?? 0;
-        if (count === 0) return null;
-        return (
-          <div key={key} className={`${cls} center-text card`} title={`${title}: ${count}`}>
-            <Paper>
-              <span className="tabular-nums">{count}</span>
-              <span className="card-micro">{resourceShort(key, locale)}</span>
-            </Paper>
-          </div>
-        );
-      })}
+    <div
+      className="resource-cards"
+      title={isZh ? "手牌资源" : "Resource Cards"}
+    >
+      {resEntries.filter(visible).map(renderCard)}
       {hasAnyRes && hasAnyDev && <div className="separator" />}
-      {devEntries.map(({ key, tag, title }) => {
-        const count = amount(key) ?? 0;
-        if (count === 0) return null;
-        return (
-          <div
-            key={key}
-            className="dev-cards center-text card"
-            title={`${title}: ${count}`}
-          >
-            <Paper>
-              <span className="tabular-nums">{count}</span>
-              <span className="card-micro">{tag}</span>
-            </Paper>
-          </div>
-        );
-      })}
+      {devEntries.filter(visible).map(renderCard)}
       {!hasAnyRes && !hasAnyDev && (
         <span className="empty-hand-label">{isZh ? "空手牌" : "Empty"}</span>
       )}
@@ -105,13 +131,19 @@ function FaceDownCards({
 }) {
   const { isZh } = useLocale();
   return (
-    <div className="resource-cards" title={isZh ? "暗置手牌" : "Resource Cards"}>
+    <div
+      className="resource-cards"
+      title={isZh ? "暗置手牌" : "Resource Cards"}
+    >
       {resources !== 0 && (
         <div
           className="hidden-cards center-text card"
-          title={isZh ? `${resources} 张资源牌` : `${resources} Resource Card(s)`}
+          title={
+            isZh ? `${resources} 张资源牌` : `${resources} Resource Card(s)`
+          }
         >
           <Paper>
+            <CardArt face="RESOURCE_BACK" />
             <span className="tabular-nums">{resources}</span>
             <span className="card-micro">{isZh ? "资" : "RES"}</span>
           </Paper>
@@ -120,9 +152,12 @@ function FaceDownCards({
       {developments !== 0 && (
         <div
           className="dev-cards center-text card"
-          title={isZh ? `${developments} 张发展卡` : `${developments} Dev Card(s)`}
+          title={
+            isZh ? `${developments} 张发展卡` : `${developments} Dev Card(s)`
+          }
         >
           <Paper>
+            <CardArt face="DEVELOPMENT_BACK" />
             <span className="tabular-nums">{developments}</span>
             <span className="card-micro">{isZh ? "发" : "DEV"}</span>
           </Paper>

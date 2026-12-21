@@ -47,13 +47,6 @@
     min-width: 0;
   }
 
-  &__swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    flex-shrink: 0;
-  }
-
   &__name {
     font-size: 0.82rem;
     font-weight: 600;
@@ -104,6 +97,20 @@
   font-weight: 700;
 }
 
+.trade-progress {
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+  > div {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    font-size: .76rem;
+    color: variables.$text-secondary;
+  }
+}
+
 .trade-decision {
   display: flex;
   flex-wrap: wrap;
@@ -133,5 +140,15 @@
 @media (max-width: variables.$sm-breakpoint) {
   .trade-offer-grid {
     grid-template-columns: 1fr;
+  }
+  .trade-decision {
+    width: 100%;
+    justify-content: center;
+    p {
+      flex-basis: 100%;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    button { overflow-wrap: anywhere; }
   }
 }

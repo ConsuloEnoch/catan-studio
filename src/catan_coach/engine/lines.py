@@ -59,13 +59,13 @@ def position_lines(
     contenders = [row for row in analysis.ranked if best - row.win_probability <= NEAR_TIE_LOSS]
     others = [row for row in analysis.ranked if best - row.win_probability > NEAR_TIE_LOSS]
     ordering = "win_probability"
-    if _scores_differ(contenders, views):
+    if not analysis.ranked[0].winning_line and _scores_differ(contenders, views):
         contenders = sorted(
             contenders,
             key=lambda row: (-views[row.action.label][0], row.action.label),
         )
         ordering = "tiles"
-    chosen = contenders[:LINE_COUNT]
+    chosen = contenders[: max(LINE_COUNT, sum(bool(row.winning_line) for row in contenders))]
     if len(chosen) < LINE_COUNT:
         chosen = [*chosen, *others[: LINE_COUNT - len(chosen)]]
 
@@ -108,6 +108,7 @@ def _payload(row: RankedAction, summary: str) -> dict[str, object]:
         "summary": summary,
         "win_probability": row.win_probability,
         "loss": row.loss,
+        "winning_line": list(row.winning_line),
         "reasons": [{"label": reason.label, "delta": reason.delta} for reason in row.reasons],
     }
 

@@ -1,0 +1,268 @@
+@use "../variables.scss" as v;
+
+.action-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 66px;
+  padding: 7px 16px;
+  border-bottom: 1px solid v.$border-subtle;
+  background: linear-gradient(
+    90deg,
+    rgba(v.$bg-ocean, 0.35),
+    rgba(v.$bg-elevated, 0.65),
+    rgba(v.$bg-ocean, 0.35)
+  );
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  .studio-action-btn {
+    min-height: 36px;
+  }
+  .sound-toggle {
+    padding: 7px;
+    color: v.$text-secondary;
+    &[aria-pressed="true"] {
+      color: v.$gold-bright;
+      border-color: v.$border-gold;
+    }
+  }
+}
+.action-live {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.action-idle,
+.action-result,
+.action-headline,
+.action-effects,
+.hand-change,
+.hand-change > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.action-idle {
+  color: v.$text-secondary;
+  font-size: 0.85rem;
+  svg {
+    color: v.$gold;
+  }
+}
+.action-result {
+  min-width: 0;
+  line-height: 1.4;
+  gap: 14px;
+  .action-mark {
+    display: grid;
+    place-items: center;
+    color: v.$gold-bright;
+    svg {
+      font-size: 1.8rem;
+    }
+    .card-art {
+      width: 34px;
+      height: 34px;
+      box-shadow:
+        0 1px 0 1px v.$gold,
+        0 4px 9px #0006;
+    }
+  }
+}
+.action-copy {
+  min-width: 0;
+}
+.action-headline {
+  font-weight: 700;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  strong {
+    max-width: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.hand-change {
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  b {
+    color: v.$text-secondary;
+    margin-left: 4px;
+  }
+  > span {
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    white-space: nowrap;
+    background: rgba(0, 0, 0, 0.28);
+    &.gain {
+      color: #8ce9bc;
+    }
+    &.loss {
+      color: #ffafa8;
+    }
+  }
+}
+.action-effects {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: v.$text-secondary;
+  b {
+    color: v.$gold-bright;
+  }
+  > span {
+    overflow-wrap: anywhere;
+  }
+}
+.roll-pair {
+  display: flex;
+  gap: 5px;
+}
+.die {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 5px;
+  gap: 2px;
+  border-radius: 7px;
+  background: #fff4dc;
+  color: #242330;
+  box-shadow:
+    0 3px 0 #c8b28d,
+    0 5px 7px #080d13;
+  &:last-child {
+    color: #fff4dc;
+    background: #cd5347;
+    box-shadow:
+      0 3px 0 #873d35,
+      0 5px 7px #080d13;
+  }
+  i {
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action-result {
+    .action-mark .card-art {
+      animation: flip-card 0.54s cubic-bezier(0.21, 0.74, 0.25, 1);
+    }
+    .action-copy {
+      animation: action-in 0.25s ease-out;
+    }
+    .action-mark svg {
+      animation: mark-in 0.38s ease-out;
+    }
+    .hand-change > span {
+      animation: action-in 0.28s 0.12s backwards;
+    }
+  }
+  .die {
+    animation: dice-toss 0.45s ease-out;
+  }
+  .die:last-child {
+    animation-delay: 0.055s;
+    animation-fill-mode: backwards;
+  }
+}
+@keyframes flip-card {
+  from {
+    transform: perspective(160px) rotateY(-82deg) translateY(6px);
+  }
+  70% {
+    transform: perspective(160px) rotateY(12deg) scale(1.12);
+  }
+}
+@keyframes action-in {
+  from {
+    transform: translateY(5px);
+    opacity: 0;
+  }
+}
+@keyframes mark-in {
+  from {
+    transform: scale(0.7) rotate(-12deg);
+  }
+  60% {
+    transform: scale(1.13);
+  }
+}
+@keyframes dice-toss {
+  0% {
+    transform: translate(-10px, -5px) rotate(-120deg) scale(0.7);
+  }
+  45% {
+    transform: translate(0, 3px) rotate(-35deg);
+  }
+  70% {
+    transform: translate(0, -3px) rotate(12deg);
+  }
+}
+@media (max-width: 700px), (max-height: 530px) {
+  .action-strip {
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 0.82rem;
+    .skip-moves {
+      padding: 6px;
+      font-size: 0.72rem;
+      gap: 1px;
+    }
+  }
+  .action-live {
+    justify-content: flex-start;
+  }
+  .action-result,
+  .action-headline,
+  .action-effects {
+    gap: 6px;
+    row-gap: 2px;
+  }
+  .action-result .action-mark svg {
+    font-size: 1.4rem;
+  }
+  .action-headline strong {
+    max-width: 8em;
+  }
+  .hand-change {
+    gap: 2px;
+    font-size: 0.69rem;
+    > span {
+      padding: 0 3px;
+    }
+  }
+  .action-effects {
+    font-size: 0.71rem;
+    margin-top: 1px;
+  }
+  .roll-pair {
+    gap: 3px;
+  }
+  .die {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    padding: 4px;
+    gap: 1px;
+  }
+}
+@media (max-height: 530px) {
+  .action-strip {
+    min-height: 40px;
+    padding-block: 2px;
+  }
+  .action-copy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+}

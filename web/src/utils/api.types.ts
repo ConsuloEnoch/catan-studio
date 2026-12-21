@@ -138,6 +138,15 @@ export type GameEdge = {
  * Built by catanatron.serialization.web_view.
  */
 export type GameState = {
+  bot_error?: string;
+  viewer_color?: Color;
+  player_names?: Partial<Record<Color, string>>;
+  final_scores?: Partial<Record<Color, number>>;
+  is_road_building?: boolean;
+  free_roads_available?: number;
+  version?: string | null;
+  version_available?: boolean;
+  gnn_supported?: boolean;
   tiles: PlacedTile[];
   adjacent_tiles: Record<string, Tile[]>;
   bot_colors: Color[];
@@ -180,14 +189,54 @@ export type AnalysisReason = {
   delta: number;
 };
 
+export type CoachStrategy = "stable" | "gnn";
+
+export type CoachInfo = {
+  gnn_available: boolean;
+  version: string;
+  notice: string | null;
+};
+
+export type CoachContext = {
+  strategy?: CoachStrategy;
+  version?: string;
+  private_turn?: boolean;
+};
+
+export type DiscardOption = {
+  discard: ResourceCard[];
+  keep: ResourceCard[];
+  affords: ("city" | "settlement" | "development" | "road")[];
+  win_probability: number | null;
+};
+
+export type DiscardPlan = {
+  state_index: number;
+  required: number;
+  combinations: number;
+  options: DiscardOption[];
+};
+
+export type DevelopmentEstimate = {
+  color: Color;
+  count: number;
+  at_least_one: Record<DevelopmentCard | VictoryPointCard, number>;
+};
+
+type CoachAdvice = {
+  discard_plan?: DiscardPlan | null;
+  development_estimates?: DevelopmentEstimate[];
+};
+
 export type RankedAnalysisAction = {
   action: string;
+  winning_line?: string[];
   win_probability: number;
   loss: number;
   reasons: AnalysisReason[];
 };
 
-export type LiveAnalysis = {
+export type LiveAnalysis = CoachContext & CoachAdvice & {
   seat: Color;
   model: string;
   fallback: boolean;
@@ -198,13 +247,14 @@ export type LiveAnalysis = {
 
 export type PositionLine = {
   action: string;
+  winning_line?: string[];
   summary: string;
   win_probability: number;
   loss: number;
   reasons: AnalysisReason[];
 };
 
-export type PositionLines = {
+export type PositionLines = CoachContext & CoachAdvice & {
   seat: Color;
   model: string;
   fallback: boolean;
@@ -218,6 +268,7 @@ export type PositionLines = {
 
 export type SearchLine = {
   action: string;
+  winning_line?: string[];
   summary?: string;
   win_probability: number;
   loss: number;
@@ -225,7 +276,7 @@ export type SearchLine = {
   reasons: AnalysisReason[];
 };
 
-export type SearchSnapshot = {
+export type SearchSnapshot = CoachContext & {
   job_id: string;
   running: boolean;
   state_index: number;
@@ -250,10 +301,31 @@ export type ReviewedDecision = {
   seat: Color;
   played: string;
   best: string;
+  winning_line?: string[];
   win_probability: number;
   loss: number;
   reasons: AnalysisReason[];
   grade: DecisionGrade;
+};
+
+export type ReportInfo = {
+  report_id: string;
+  status: "running" | "paused" | "failed" | "complete";
+  version: string;
+  version_available: boolean;
+  through_index: number;
+  head_index: number;
+  decision_count: number;
+  simulations: number;
+  error: string | null;
+};
+
+export type ReviewIndex = {
+  reports: ReportInfo[];
+  gnn_available: boolean;
+  version: string;
+  bound_version: string | null;
+  version_available: boolean;
 };
 
 export type BlunderReport = {
@@ -261,7 +333,8 @@ export type BlunderReport = {
   model: string;
   fallback: boolean;
   notice: string | null;
-  search_budget: "immediate";
+  search_budget: "immediate" | "simulations";
+  version?: string;
   complete: boolean;
   through_index: number;
   head_index: number;

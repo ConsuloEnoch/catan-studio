@@ -15,9 +15,13 @@ from catanatron.registry import REGISTRY
 
 from catan_coach.domain.prediction import WinProbabilityModel
 from catan_coach.engine.chance import sample_hidden_cards
+from catan_coach.engine.development_belief import belief, private_world
 from catan_coach.engine.features import feature_names, public_vp_indices, uses_standard_layout
-from catan_coach.engine.model_player import WinProbabilityPlayer
+from catan_coach.engine.informed_play import informed_choice
+from catan_coach.engine.model_player import studio_player
+from catan_coach.engine.model_registry import ModelRegistry, supported
 from catan_coach.engine.position import _copy_without_sharing_rng
+from catan_coach.engine.search import RootPolicy
 from catan_coach.engine.trades import listed_actions
 from catan_coach.models.baselines import VictoryPointShareModel
 from catan_coach.models.gbdt import GbdtModel, calibration_sidecar
@@ -69,9 +73,12 @@ def model_for_game(game: Game, model_path: Path) -> tuple[WinProbabilityModel, b
     return load_cached_model(count, model_path)
 
 
-def _heuristic_choice(game: Game, player: ValueFunctionPlayer) -> Action:
+def _heuristic_choice(game: Game, player: ValueFunctionPlayer, *, know_resources: bool) -> Action:
     clone = _copy_without_sharing_rng(game)
-    sample_hidden_cards(clone, clone.random)
+    if know_resources:
+        clone = private_world(game, belief(game, game.state.current_color()), clone.random)
+    else:
+        sample_hidden_cards(clone, clone.random)
     return cast(Action, player.decide(clone, listed_actions(clone)))
 
 
@@ -84,6 +91,7 @@ class CoachModelPlayer(Player):  # type: ignore[misc]
     @dataclass(frozen=True)
     class Params:
         explore: bool = False
+        know_resources: bool = True
 
     def __init__(self, color: Color, params: Params | None = None) -> None:
         super().__init__(color, params)
@@ -93,13 +101,15 @@ class CoachModelPlayer(Player):  # type: ignore[misc]
     def decide(self, game: Game, playable_actions: list[Action]) -> Action:
         model, fallback = model_for_game(game, self._model_path)
         if fallback:
-            return _heuristic_choice(game, self._fallback_bot)
-        delegate = WinProbabilityPlayer(
-            self.color,
-            model,
-            explore=bool(self.params.explore),
-            search_simulations=0,
-        )
+            return _heuristic_choice(
+                game, self._fallback_bot, know_resources=self.params.know_resources
+            )
+        explore = bool(self.params.explore)
+        delegate = studio_player(self.color, model, explore=explore)
+        if self.params.know_resources:
+            return informed_choice(
+                game, playable_actions, delegate, model, simulations=0, policy=None, explore=explore
+            )
         return delegate.decide(game, playable_actions)
 
 
@@ -107,12 +117,15 @@ class CoachSearchPlayer(Player):  # type: ignore[misc]
     """Grandmaster AI combining the calibrated LightGBM model with lookahead search."""
 
     LABEL = "Coach Search"
+    _studio_policy: RootPolicy | None = None
     IS_BOT = True
 
     @dataclass(frozen=True)
     class Params:
-        simulations: int = 8
+        simulations: int = 24
         explore: bool = False
+        gnn: bool = False
+        know_resources: bool = True
 
     def __init__(self, color: Color, params: Params | None = None) -> None:
         super().__init__(color, params)
@@ -122,15 +135,41 @@ class CoachSearchPlayer(Player):  # type: ignore[misc]
     def decide(self, game: Game, playable_actions: list[Action]) -> Action:
         model, fallback = model_for_game(game, self._model_path)
         if fallback:
-            return _heuristic_choice(game, self._fallback_bot)
-        simulations = max(0, min(64, int(self.params.simulations)))
-        delegate = WinProbabilityPlayer(
-            self.color,
-            model,
-            explore=bool(self.params.explore),
-            search_simulations=simulations,
+            return _heuristic_choice(
+                game, self._fallback_bot, know_resources=self.params.know_resources
+            )
+        simulations = max(0, min(128, int(self.params.simulations)))
+        explore = bool(self.params.explore)
+        policy: RootPolicy | None = (
+            getattr(self, "_studio_policy", None) if self.params.gnn else None
         )
+        delegate = studio_player(self.color, model, simulations, explore=explore, policy=policy)
+        if self.params.know_resources:
+            return informed_choice(
+                game,
+                playable_actions,
+                delegate,
+                model,
+                simulations=simulations,
+                policy=policy,
+                explore=explore,
+            )
         return delegate.decide(game, playable_actions)
+
+
+def play_bot_tick(game: Game, registry: ModelRegistry) -> None:
+    """Resolve the selected seat's pinned model in both browser game modes."""
+    player = game.state.current_player()
+    if isinstance(player, (CoachModelPlayer, CoachSearchPlayer)):
+        wants = bool(getattr(player.params, "gnn", False))
+        if game.studio_version:
+            bundle = registry.resolve(game.studio_version, require_policy=wants)
+            player._model_path = bundle.model
+            if wants and supported(game):
+                player._studio_policy = bundle.policy
+        else:
+            player._model_path = registry.model
+    game.play_tick()
 
 
 def register_coach_bots(model_path: Path = _DEFAULT_MODEL_PATH) -> None:

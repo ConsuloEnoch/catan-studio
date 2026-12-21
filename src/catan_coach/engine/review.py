@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict, cast
 
+from catanatron.models.enums import ActionPrompt
 from catanatron.serialization import action_record_from_json
 from catanatron.web.models import StoredAction, StoredGame, db
 from flask import abort
@@ -26,7 +27,7 @@ from catan_coach.engine.history import get_game_state
 from catan_coach.engine.position import EnginePosition, action_label
 from catan_coach.engine.trades import with_recorded_offer
 
-_CACHE_VERSION = 3
+_CACHE_VERSION = 5
 
 
 def match_played_label(recorded: str, legal: Sequence[str]) -> str:
@@ -54,6 +55,7 @@ class ReviewCache(TypedDict):
     through_index: int
     complete: bool
     decisions: list[dict[str, object]]
+    bound_version: str | None
 
 
 def advance_blunder_report(
@@ -79,6 +81,7 @@ def advance_blunder_report(
         return _payload(cache, model_name=model.name, fallback=fallback)
 
     game = get_game_state(game_id, cache["through_index"])
+    cache["bound_version"] = game.studio_version
     if game is None:
         abort(404, description="Resource not found")
     human_colors = {player.color for player in game.state.players if not player.is_bot}
@@ -97,7 +100,16 @@ def advance_blunder_report(
         if added >= batch_size:
             break
         record = action_record_from_json(json.loads(entry.payload))
-        if game.winning_color() is None and game.state.current_color() in human_colors:
+        skip_opening_model = (
+            not fallback
+            and game.state.is_initial_build_phase
+            and game.state.current_prompt == ActionPrompt.BUILD_INITIAL_SETTLEMENT
+        )
+        if (
+            game.winning_color() is None
+            and game.state.current_color() in human_colors
+            and not skip_opening_model
+        ):
             position = EnginePosition(with_recorded_offer(game, record.action))
             reviewed = review_decisions(
                 [
@@ -149,6 +161,7 @@ def _decision_payload(row: ReviewedDecision) -> dict[str, object]:
         "loss": row.loss,
         "reasons": [{"label": reason.label, "delta": reason.delta} for reason in row.reasons],
         "grade": row.grade,
+        "winning_line": list(row.winning_line),
     }
 
 
@@ -191,6 +204,7 @@ def _load_cache(path: Path, *, head_index: int, model_name: str) -> ReviewCache:
             seat = cached.get("seat")
             return {
                 "version": _CACHE_VERSION,
+                "bound_version": cached.get("bound_version"),
                 "head_index": head_index,
                 "model": model_name,
                 "seat": seat if isinstance(seat, str) else None,
@@ -200,6 +214,7 @@ def _load_cache(path: Path, *, head_index: int, model_name: str) -> ReviewCache:
             }
     return {
         "version": _CACHE_VERSION,
+        "bound_version": None,
         "head_index": head_index,
         "model": model_name,
         "seat": None,

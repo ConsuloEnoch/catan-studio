@@ -11,6 +11,7 @@ import type {
 } from "../utils/api.types";
 
 import "./LuckSkillPanel.scss";
+import { decisionStats } from "../utils/decisionStats";
 
 const DICE_WAYS: Record<number, number> = {
   2: 1,
@@ -60,14 +61,7 @@ export default function LuckSkillPanel({
 
   // Human decision quality stats
   const decisions = report?.decisions ?? [];
-  const counts = { best: 0, "near-tie": 0, mistake: 0, blunder: 0 };
-  let totalLoss = 0;
-  for (const d of decisions) {
-    counts[d.grade] += 1;
-    totalLoss += d.loss;
-  }
-  const avgLoss = decisions.length > 0 ? totalLoss / decisions.length : 0;
-  const accuracy = Math.max(0, Math.min(100, 100 - avgLoss * 240));
+  const {counts, avgLoss, accuracy} = decisionStats(decisions);
 
   // Dice histogram
   const totalRolls = Object.values(timeline.dice_histogram).reduce(
@@ -171,7 +165,7 @@ export default function LuckSkillPanel({
         </div>
       </div>
 
-      {decisions.length > 0 && (
+      {report?.complete && decisions.length > 0 && (
         <div className="luck-card">
           <div className="luck-card__title">
             <span>{isZh ? "你的决策评分" : "Decision Accuracy"}</span>
