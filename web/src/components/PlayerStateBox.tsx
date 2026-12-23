@@ -127,12 +127,23 @@ export default function PlayerStateBox({
         </div>
         <div
           className={cn("score-pill", { "is-awarded": hasRoad })}
-          title={isZh ? "最长道路长度" : "Longest Road"}
+          title={
+            hasRoad
+              ? isZh
+                ? "持有最长道路，2 分已计入总分"
+                : "Longest Road holder, 2 VP included in the score"
+              : isZh
+                ? "最长连续道路的长度，至少 5 段可获奖"
+                : "Longest continuous road. Minimum 5 pieces for the award."
+          }
         >
           <span className="score-pill__val tabular-nums">
             {numberValue("LONGEST_ROAD_LENGTH")}
           </span>
-          <small>{isZh ? "最长路" : "Road"}</small>
+          <small>
+            {isZh ? "最长路" : "Road"}
+            {hasRoad && (isZh ? " +2分" : " +2 VP")}
+          </small>
         </div>
         <div
           className={cn("score-pill is-vp", { "is-awarded": actualVps >= 10 })}

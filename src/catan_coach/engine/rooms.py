@@ -51,6 +51,7 @@ from werkzeug.exceptions import HTTPException
 from catan_coach.engine.bot_registry import play_bot_tick
 from catan_coach.engine.browser_play import execute_human_action, player_view
 from catan_coach.engine.model_registry import VersionUnavailable
+from catan_coach.engine.road_rules import install_road_rules, restore_roads
 from catan_coach.engine.room_bots import (
     QUICK_BOTS,
     BotSpec,
@@ -60,6 +61,7 @@ from catan_coach.engine.room_bots import (
     registry,
     validate_spec,
 )
+from catan_coach.engine.room_odds import RoomOdds, display, save_display
 
 _CODES = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _COLORS = tuple(color.value for color in Color)
@@ -217,9 +219,11 @@ class RoomUpdates:
 
 
 def install_rooms(app: Flask) -> None:
+    install_road_rules()
     app.register_blueprint(bp)
     app.extensions["room_presence"] = {}
     app.extensions["room_updates"] = RoomUpdates()
+    app.extensions["room_odds"] = RoomOdds()
     app.extensions["room_workers"] = BotTurns(app)
 
     @app.before_request
@@ -332,6 +336,8 @@ class Room:
     members: dict[str, dict[str, str]]
     document: str | None = None
     bots: dict[str, BotSpec] = field(default_factory=dict)
+    show_win_rates: bool = False
+    win_rate_version: int = 0
 
     @property
     def colors(self) -> tuple[str, ...]:
@@ -366,6 +372,7 @@ class Room:
         if self.document:
             data = document or json.loads(self.document)
             game = state_from_json(data, players)
+            restore_roads(game)
             game.studio_version = data.get("_room_model")
         else:
             game = Game(players=players, vps_to_win=self.vps)
@@ -408,6 +415,8 @@ class Room:
             db.session.execute(delete(lineups).where(lineups.c.code == self.code))
             if self.members and self.bots:
                 db.session.execute(insert(lineups).values(code=self.code, specs=self.bots))
+        if not self.members:
+            db.session.execute(delete(display).where(display.c.code == self.code))
         db.session.commit()
         current_app.extensions["room_updates"].notify()
 
@@ -471,6 +480,8 @@ class Room:
             revision=self.revision,
             capacity=self.capacity,
             vps=self.vps,
+            show_win_rates=self.show_win_rates,
+            win_rate_version=self.win_rate_version,
             players={c: m["name"] for c, m in self.members.items()},
             bots=specs,
             bot_options=options,
@@ -501,14 +512,25 @@ def _load(code: str, since: int | None = None) -> Room:
             columns.members,
             document.label("document"),
             lineups.c.specs,
+            display.c.enabled,
+            display.c.version,
         )
         .outerjoin(lineups, lineups.c.code == columns.code)
+        .outerjoin(display, display.c.code == columns.code)
         .where(columns.code == code)
     ).first()
     if row is None:
         abort(404, "room_not_found")
     return Room(
-        row.code, row.revision, row.capacity, row.vps, row.members, row.document, row.specs or {}
+        row.code,
+        row.revision,
+        row.capacity,
+        row.vps,
+        row.members,
+        row.document,
+        row.specs or {},
+        bool(row.enabled),
+        row.version or 0,
     )
 
 
@@ -610,6 +632,8 @@ def read(code: str) -> Response:
     unread = seen is not None and any(b["id"] not in seen.split(",") for b in bubbles)
     if (
         since == room.revision
+        and request.headers.get("X-Room-Display", room.win_rate_version, type=int)
+        == room.win_rate_version
         and not chat
         and not unread
         and request.headers.get("Prefer") == "wait=4"
@@ -624,12 +648,50 @@ def read(code: str) -> Response:
     if since == room.revision:
         return jsonify(
             revision=since,
+            show_win_rates=room.show_win_rates,
+            win_rate_version=room.win_rate_version,
             online=room.presence(viewer),
             waited=waited,
             reactions=bubbles,
             chat=chat,
         )
     return room.response(viewer, reactions=bubbles, chat=chat)
+
+
+@bp.post("/<code>/win-rates")
+def toggle_win_rates(code: str) -> Response:
+    room = _load(code)
+    if room.authenticate() != _HOST:
+        abort(403, "host_only")
+    body = _body()
+    enabled = body.get("enabled")
+    version = body.get("version")
+    if type(enabled) is not bool or type(version) is not int:
+        abort(400, "invalid_request")
+    if version != room.win_rate_version or (
+        room.document and room.game().winning_color() is not None
+    ):
+        abort(409, "room_changed")
+    save_display(code, enabled, version)
+    current_app.extensions["room_updates"].notify()
+    return jsonify(show_win_rates=enabled, win_rate_version=version + 1)
+
+
+@bp.get("/<code>/win-probabilities")
+def room_win_probabilities(code: str) -> Response:
+    room = _load(code)
+    room.authenticate()
+    if not room.show_win_rates:
+        abort(403, "win_rates_hidden")
+    if not room.document:
+        abort(409, "not_started")
+    game = room.game()
+    if game.winning_color() is not None or request.args.get("state_index") != str(
+        len(game.state.action_records)
+    ):
+        abort(409, "room_changed")
+    db.session.remove()
+    return jsonify(current_app.extensions["room_odds"].read(game))
 
 
 @bp.post("/<code>/chat")

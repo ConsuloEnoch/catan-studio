@@ -194,6 +194,7 @@ function ActionResult({ cue, game }: { cue: Cue; game: GameState }) {
     const delta = [];
     if (s.army) delta.push(isZh ? "最大骑士军" : "Largest Army");
     if (s.road) delta.push(isZh ? "最长道路" : "Longest Road");
+    if (s.lostRoad) delta.push(isZh ? "失去最长道路" : "Lost Longest Road");
     if (s.points) delta.push(signed(s.points) + (isZh ? " 分" : " VP"));
     if (s.color !== cue.viewer && s.resources)
       delta.push(

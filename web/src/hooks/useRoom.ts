@@ -17,7 +17,9 @@ import {
   reactToRoom,
   roomErrorCode,
   roomMessage,
+  setRoomWinRates,
   startRoom,
+  type WinRateSetting,
   type Heartbeat,
   type ChatLine,
   type Reaction,
@@ -36,6 +38,18 @@ export function useRoom(code: string) {
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const revision = useRef(-1);
+  const displayVersion = useRef(0);
+  const [showWinRates, setShowWinRates] = useState(false);
+  const syncDisplay = useCallback((next: Partial<WinRateSetting>) => {
+    if (
+      next.win_rate_version === undefined ||
+      next.show_win_rates === undefined ||
+      next.win_rate_version < displayVersion.current
+    )
+      return;
+    displayVersion.current = next.win_rate_version;
+    setShowWinRates(next.show_win_rates);
+  }, []);
   const alive = useRef(true);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const seen = useRef("");
@@ -86,7 +100,9 @@ export function useRoom(code: string) {
 
   const receive = useCallback(
     (next: Heartbeat | Room) => {
-      if (!alive.current || next.revision < revision.current) return;
+      if (!alive.current) return;
+      syncDisplay(next);
+      if (next.revision < revision.current) return;
       setOffline(false);
       if (next.revision === revision.current) {
         // A heartbeat must not clear a partially selected build or discard.
@@ -102,7 +118,7 @@ export function useRoom(code: string) {
         present(next, initial);
       }
     },
-    [present],
+    [present, syncDisplay],
   );
 
   useEffect(() => {
@@ -118,6 +134,7 @@ export function useRoom(code: string) {
           controller.signal,
           seen.current,
           cursor.current,
+          displayVersion.current,
         );
         if (controller.signal.aborted) return;
         const previous = seen.current;
@@ -195,6 +212,15 @@ export function useRoom(code: string) {
     run(async () => {
       if (room) receive(await startRoom(room));
     });
+  const toggleWinRates = () =>
+    run(async () => {
+      const display = await setRoomWinRates(
+        code,
+        !showWinRates,
+        displayVersion.current,
+      );
+      if (alive.current) syncDisplay(display);
+    });
   const setBot = (color: Color, spec: PlayerSpec | null) =>
     run(async () => {
       if (room) receive(await configureBot(room, color, spec));
@@ -218,6 +244,8 @@ export function useRoom(code: string) {
     busy,
     expired,
     start,
+    showWinRates,
+    toggleWinRates,
     leave,
     send,
     setBot,

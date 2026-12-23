@@ -1,6 +1,6 @@
 # Catan Studio 教练模型 V2.0 · 策略配置与训练
 
-V2.0 是教练模型的研究批次。工作台 v1.2 继续使用稳定版 LightGBM。[验收结果](studio-v2-acceptance-run01.md)记录了 GNN-S 候选的表现。下文的预览、训练和存档目录均为本地路径，预览权重不随源码分发。
+V2.0 是教练模型的研究批次。工作台 v1.2.1 继续使用稳定版 LightGBM。[验收结果](studio-v2-acceptance-run01.md)记录了 GNN-S 候选的表现。下文的预览、训练和存档目录均为本地路径，预览权重不随源码分发。
 
 在 Windows PowerShell 中从仓库根目录执行。稳定版只需要默认依赖。启用图策略的推理也只使用 NumPy，训练另需 PyTorch。安装旧存档使用过的版本时保留其校准映射。
 

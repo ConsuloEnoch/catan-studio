@@ -49,7 +49,7 @@ def _viewer(game: Game) -> Color | None:
 @lru_cache(maxsize=4)
 def _private_indices(count: int) -> tuple[int, ...]:
     names = [f"P0_{card}_IN_HAND" for card in (*RESOURCES, *DEVELOPMENT_CARDS)]
-    return indices_of([*names, "P0_ACTUAL_VPS"], count)
+    return indices_of([*names, "P0_ACTUAL_VPS", *(f"BANK_{r}" for r in RESOURCES)], count)
 
 
 def _view_matrix(game: Game, viewer: Color | None) -> np.ndarray:
@@ -77,6 +77,7 @@ def _view_matrix(game: Game, viewer: Color | None) -> np.ndarray:
                 copies[sample, index, columns] = [
                     *(fields[f"{key}_{card}_IN_HAND"] for card in (*RESOURCES, *DEVELOPMENT_CARDS)),
                     fields[f"{key}_ACTUAL_VICTORY_POINTS"],
+                    *clone.state.resource_freqdeck,
                 ]
     return copies.reshape(-1, public.shape[1])
 
@@ -232,10 +233,16 @@ def seat_win_probabilities(
 
 
 def previous_probabilities(game: Game, model: WinProbabilityModel) -> dict[str, float]:
+    return estimate_probabilities(game, model, _viewer(game))
+
+
+def estimate_probabilities(
+    game: Game, model: WinProbabilityModel, viewer: Color | None
+) -> dict[str, float]:
     colors = game.state.colors
     winner = game.winning_color()
     if winner is None:
-        matrix = _view_matrix(game, _viewer(game))
+        matrix = _view_matrix(game, viewer)
         norm = _estimate(model.predict(matrix), len(colors))
     else:
         norm = _winner_distribution(colors, winner)

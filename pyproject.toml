@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "catan-coach"
-version = "1.2.0"
+version = "1.2.1"
 description = "Catan Studio: browser-based play, multiplayer rooms, coaching and game review"
 requires-python = ">=3.11"
 # Derivative of catanatron, which is GPL-3.0-or-later. See docs/adr/0003.

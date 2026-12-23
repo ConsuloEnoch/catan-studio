@@ -21,6 +21,8 @@ import RoomChat, { ChatButton } from "../components/RoomChat";
 import { ReactionButton, ReactionBubbles } from "../components/RoomReactions";
 import { RoomActions } from "../hooks/usePlayAction";
 import { useRoom } from "../hooks/useRoom";
+import { useRoomOdds } from "../hooks/useRoomOdds";
+import { RoomWinRates, WinRateSetting } from "../components/RoomWinRates";
 import { SEAT_COLORS, colorName, useLocale } from "../i18n";
 import type { Color, GameState } from "../utils/api.types";
 import { isPlayersTurn } from "../utils/stateUtils";
@@ -279,6 +281,8 @@ export default function RoomTable({
     busy,
     expired,
     start,
+    showWinRates,
+    toggleWinRates,
     leave,
     send,
     setBot,
@@ -292,6 +296,12 @@ export default function RoomTable({
     messages,
     chat,
   } = useRoom(code);
+  const { data: latestOdds, failed: oddsFailed } = useRoomOdds(
+    code,
+    showWinRates && !room?.state?.winning_color
+      ? room?.state?.state_index
+      : undefined,
+  );
   const [confirm, setConfirm] = useState<{
     color: Color;
     revision: number;
@@ -321,6 +331,19 @@ export default function RoomTable({
   const free = room.capacity - count;
   const reserved = Object.keys(room.bots ?? {}).length;
   const host = room.viewer === "RED";
+  const setting = (
+    <WinRateSetting
+      enabled={showWinRates}
+      host={host}
+      disabled={busy || offline}
+      toggle={toggleWinRates}
+    />
+  );
+  // Intermediate bot frames must never display a future position's estimate.
+  const odds =
+    showWinRates && game && latestOdds?.state_index === game.state_index
+      ? latestOdds
+      : null;
   const askLeave = (color: Color) =>
     setConfirm({ color, revision: room.revision });
   const target = confirm?.revision === room.revision ? confirm.color : null;
@@ -370,6 +393,27 @@ export default function RoomTable({
                   ) : (
                     <TurnLabel game={game} />
                   )}
+                  {host && !room.state?.winning_color && (
+                    <button
+                      type="button"
+                      className={
+                        "studio-action-btn" + (showWinRates ? " is-active" : "")
+                      }
+                      aria-label={
+                        isZh ? "全桌实时胜率" : "Live win rates for everyone"
+                      }
+                      aria-pressed={showWinRates}
+                      title={
+                        isZh
+                          ? "为所有玩家显示或隐藏实时胜率"
+                          : "Show or hide win rates for everyone"
+                      }
+                      disabled={offline || busy}
+                      onClick={toggleWinRates}
+                    >
+                      {isZh ? "胜率" : "Win %"}
+                    </button>
+                  )}
                 </div>
               }
               actions={
@@ -417,6 +461,9 @@ export default function RoomTable({
                   {roomMessage(game.bot_error, isZh)}
                 </Alert>
               )}
+              {showWinRates && !game.winning_color && (
+                <RoomWinRates game={game} odds={odds} failed={oddsFailed} />
+              )}
               <ActionStrip game={game} skip={playing ? skip : undefined} />
               <div className="board-stage" inert={offline || busy}>
                 <ReactionBubbles room={room} reactions={reactions} />
@@ -436,7 +483,11 @@ export default function RoomTable({
                 />
               </div>
             </div>
-            <LeftDrawer hideWinRate bots={room.bots} />
+            <LeftDrawer
+              hideWinRate={!showWinRates}
+              winData={odds}
+              bots={room.bots}
+            />
             <Dialog
               open={details}
               onClose={() => setDetails(false)}
@@ -448,6 +499,7 @@ export default function RoomTable({
               </DialogTitle>
               <DialogContent>
                 <Roster room={room} />
+                {!room.state?.winning_color && setting}
                 <div className="room-pace">
                   {isZh ? "连续动作播放速度" : "Playback speed"}
                   <div className="room-switch">
@@ -516,6 +568,7 @@ export default function RoomTable({
               configure={host ? setBot : undefined}
               disabled={offline || busy}
             />
+            {setting}
             {host ? (
               <Button
                 fullWidth

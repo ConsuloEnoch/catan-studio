@@ -59,6 +59,10 @@ export function actionCue(before: GameState, game: GameState) {
       color,
       points: delta("VICTORY_POINTS"),
       road: gained("HAS_ROAD"),
+      lostRoad:
+        comparable &&
+        !!before.player_state[key + "_HAS_ROAD"] &&
+        !game.player_state[key + "_HAS_ROAD"],
       army: gained("HAS_ARMY"),
       resources:
         color === viewer

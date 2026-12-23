@@ -4,6 +4,8 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
@@ -121,6 +123,8 @@ test("replay positions reconstruct settlements, reversed roads, cities and robbe
 test("finished seats can step, jump to losses and see luck without advice or branching", async () => {
   const finished = {
     ...playing,
+    show_win_rates: true,
+    win_rate_version: 1,
     state: makeGameState({
       viewer_color: "BLUE",
       player_names: waiting.players,
@@ -178,6 +182,12 @@ test("finished seats can step, jump to losses and see luck without advice or bra
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Back to result" }));
   expect(screen.getByRole("button", { name: "Postgame review" })).toBeVisible();
+  expect(
+    screen.queryByRole("region", { name: "Live table win rates" }),
+  ).toBeNull();
+  expect(
+    http.get.mock.calls.some(([url]) => url.endsWith("/win-probabilities")),
+  ).toBe(false);
 });
 
 test("invitation joins a guest seat, keeps the credential out of links and resumes after reload", async () => {
@@ -343,6 +353,136 @@ test("connection loss is followed by a fresh read, never a second submit", async
     path,
     expect.objectContaining({ params: { since: 4 } }),
   );
+});
+
+test("only the host can toggle estimates from the lobby and in play", async () => {
+  const host = {
+    ...waiting,
+    viewer: "RED" as const,
+    show_win_rates: false,
+    win_rate_version: 0,
+  };
+  serve(host);
+  await enterRoom("Kai", { code });
+  render(<App />);
+  const toggle = await screen.findByRole("switch", {
+    name: "Live win rates for everyone",
+  });
+  expect(toggle).toHaveAttribute("aria-checked", "false");
+  http.post.mockResolvedValueOnce({
+    data: { show_win_rates: true, win_rate_version: 1 },
+  });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+  expect(http.post).toHaveBeenLastCalledWith(
+    path + "/win-rates",
+    { enabled: true, version: 0 },
+    expect.objectContaining({
+      headers: { Authorization: "Bearer private-value" },
+    }),
+  );
+  expect(
+    http.get.mock.calls.some(([url]) => url.endsWith("/win-probabilities")),
+  ).toBe(false);
+  const started = {
+    ...playing,
+    viewer: "RED",
+    show_win_rates: true,
+    win_rate_version: 1,
+    state: { ...playing.state, viewer_color: "RED" },
+  };
+  http.post.mockResolvedValueOnce({ data: started });
+  http.get.mockImplementation(async (url: string) => ({
+    data: url.endsWith("/win-probabilities")
+      ? {
+          state_index: 16,
+          fallback: false,
+          win_probabilities: { RED: 0.64, BLUE: 0.36 },
+        }
+      : started,
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "Start with 2 AI" }));
+  const rates = await screen.findByRole("region", {
+    name: "Live table win rates",
+  });
+  expect(await within(rates).findByText("64.0%")).toBeVisible();
+  expect(http.get).toHaveBeenCalledWith(
+    path + "/win-probabilities",
+    expect.objectContaining({
+      params: { state_index: 16 },
+      headers: { Authorization: "Bearer private-value" },
+    }),
+  );
+  http.post.mockResolvedValueOnce({
+    data: { show_win_rates: false, win_rate_version: 2 },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Live win rates for everyone" }),
+  );
+  await waitFor(() => expect(rates).not.toBeInTheDocument());
+  expect(http.post).toHaveBeenLastCalledWith(
+    path + "/win-rates",
+    { enabled: false, version: 1 },
+    expect.anything(),
+  );
+});
+
+test("guests follow display heartbeats and ignore a late result after hiding", async () => {
+  serve(playing);
+  await enterRoom("Tao", { code });
+  vi.useFakeTimers();
+  render(<App />);
+  await act(async () => {});
+  expect(
+    screen.queryByRole("button", { name: "Live win rates for everyone" }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Live table win rates" }),
+  ).toBeNull();
+  const heartbeat = {
+    revision: playing.revision,
+    online: playing.online,
+    waited: true,
+  };
+  let release!: () => void;
+  http.get
+    .mockResolvedValueOnce({
+      data: { ...heartbeat, show_win_rates: true, win_rate_version: 1 },
+    })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              data: {
+                state_index: 16,
+                win_probabilities: { BLUE: 0.75, RED: 0.25 },
+                fallback: false,
+              },
+            });
+        }),
+    );
+  await act(() => vi.advanceTimersByTimeAsync(90));
+  expect(
+    screen.getByRole("region", { name: "Live table win rates" }),
+  ).toBeVisible();
+  http.get
+    .mockResolvedValueOnce({
+      data: { ...heartbeat, show_win_rates: false, win_rate_version: 2 },
+    })
+    .mockResolvedValueOnce({
+      data: { ...heartbeat, show_win_rates: true, win_rate_version: 1 },
+    });
+  await act(() => vi.advanceTimersByTimeAsync(170));
+  await act(async () => release());
+  expect(
+    screen.queryByRole("region", { name: "Live table win rates" }),
+  ).toBeNull();
+  expect(screen.queryByText("75.0%")).toBeNull();
+  expect(screen.getByRole("button", { name: "ROLL" })).toBeVisible();
+  expect(
+    http.get.mock.calls.filter(([url]) => url.endsWith("/win-probabilities")),
+  ).toHaveLength(1);
 });
 
 test("a live burst plays the viewer hand and board in order, then skips without resubmitting", async () => {
