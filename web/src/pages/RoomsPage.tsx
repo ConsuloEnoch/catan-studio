@@ -47,7 +47,7 @@ export default function RoomsPage() {
     };
   }, []);
 
-  if (connected) return <RoomTable code={code} info={info} />;
+  if (connected) return <RoomTable key={code} code={code} info={info} />;
   return (
     <Entry info={info} invitation={code} onJoined={() => setConnected(true)} />
   );
@@ -278,8 +278,8 @@ function Entry({
             )}
             <p>
               {isZh
-                ? "已入座的玩家可用原浏览器、原地址重连。联机对局关闭教练和胜率提示。"
-                : "Return with the same browser and address to resume. Coaching and win estimates are off."}
+                ? "已入座的玩家可用原浏览器、原地址重连。房主可以为全桌开启实时胜率，默认关闭。"
+                : "Resume in the same browser at this address. The host can enable live win rates for everyone. They are off by default."}
             </p>
             {recent.length > 0 && (
               <div className="room-recent">

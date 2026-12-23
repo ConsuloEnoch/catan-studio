@@ -149,7 +149,7 @@ def _public_timeline(head: Game, model: WinProbabilityModel, fallback: bool) -> 
 
 
 # Each mode shares a redacted timeline but has its own reproducible decision report.
-_PROTOCOL = "room-search-2"
+_PROTOCOL = "room-search-3"
 _INFO = (
     "report_id",
     "strategy",
@@ -193,13 +193,15 @@ class RoomReviews:
     def __init__(self, directory: Path, registry: ModelRegistry) -> None:
         self.directory = directory
         self.registry = registry
-        self.store = ReviewStore(directory / "reports")
+        # Keep pre-fix reports on disk, but never mix their road bonuses and
+        # hidden-bank estimates into a new review or resume their checkpoints.
+        self.store = ReviewStore(directory / "reports" / _PROTOCOL)
         self.lock = threading.RLock()
         self.worker = threading.Semaphore(1)
         self.live: dict[str, tuple[str, threading.Event, threading.Thread]] = {}
 
     def _selected(self, game_id: str) -> Path:
-        return self.directory / "selected" / f"{identifier(game_id)}.json"
+        return self.directory / "selected" / f"{identifier(game_id, _PROTOCOL)}.json"
 
     def _timeline_path(self, row: Report) -> Path:
         return self.directory / "timelines" / f"{row['timeline_id']}.json"

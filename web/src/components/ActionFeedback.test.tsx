@@ -295,6 +295,37 @@ test("city payments and points appear separately from a subsequent longest road 
   expect(status).toHaveTextContent("最长道路");
 });
 
+test("a broken road shows the two-point loss alongside the new holder", () => {
+  const { rerender } = render(
+    view({
+      ...before,
+      player_state: {
+        ...before.player_state,
+        P0_HAS_ROAD: true,
+        P0_VICTORY_POINTS: 6,
+        P1_VICTORY_POINTS: 3,
+      },
+    }),
+  );
+  rerender(
+    view({
+      ...before,
+      state_index: 1,
+      action_records: [[["BLUE", "BUILD_SETTLEMENT", 2], null]],
+      player_state: {
+        ...before.player_state,
+        P0_HAS_ROAD: false,
+        P0_VICTORY_POINTS: 4,
+        P1_HAS_ROAD: true,
+        P1_VICTORY_POINTS: 6,
+      },
+    }),
+  );
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("阿红 失去最长道路 −2 分");
+  expect(status).toHaveTextContent("你 最长道路 +3 分");
+});
+
 test("a new profile has time to see bot actions, while an explicit zero stays instant", () => {
   const key = "catan-coach.presentationDelayMs";
   localStorage.removeItem(key);

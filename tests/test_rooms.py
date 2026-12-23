@@ -468,6 +468,15 @@ def test_room_review_is_terminal_shared_cached_and_has_no_advice(
     assert client.post(endpoint, headers=seats["BLUE"]).status_code == 409
     client.post(path + "/start", headers=seats["RED"], json={"revision": 2})
     assert client.post(endpoint, headers=seats["RED"]).status_code == 409
+    switch = path + "/win-rates"
+    assert (
+        client.post(switch, headers=seats["RED"], json={"enabled": True, "version": 0}).status_code
+        == 200
+    )
+    odds = path + "/win-probabilities"
+    start_state = client.get(path, headers=seats["BLUE"]).get_json()["state"]
+    ply = start_state["state_index"]
+    live = client.get(f"{odds}?state_index={ply}", headers=seats["BLUE"]).get_json()
     with app.app_context():
         room = _load(path.split("/")[-1])
         game = room.game()
@@ -475,6 +484,12 @@ def test_room_review_is_terminal_shared_cached_and_has_no_advice(
             game.play_tick()
         assert game.winning_color() is not None
         room.save(game)
+        end = len(game.state.action_records)
+    assert client.get(f"{odds}?state_index={end}", headers=seats["BLUE"]).status_code == 409
+    assert (
+        client.post(switch, headers=seats["RED"], json={"enabled": False, "version": 1}).status_code
+        == 409
+    )
     assert client.post(endpoint, headers={"Authorization": "Bearer invalid"}).status_code == 403
     start = time.monotonic()
     while True:
@@ -485,6 +500,7 @@ def test_room_review_is_terminal_shared_cached_and_has_no_advice(
         assert time.monotonic() - start < 45
         time.sleep(0.05)
     timeline = report["timeline"]
+    assert timeline["points"][ply]["win_probs"] == pytest.approx(live["win_probabilities"])
     assert timeline["human_color"] is None
     assert timeline["fallback"] == (capacity == 3)
     head = client.get(path, headers=seats["RED"]).get_json()["state"]

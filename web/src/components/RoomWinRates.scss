@@ -1,0 +1,99 @@
+@use "../variables" as v;
+
+.room-odds-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 0.84rem;
+  text-align: left;
+  small {
+    display: block;
+    margin-top: 3px;
+    color: v.$text-secondary;
+    font-size: 0.74rem;
+  }
+  button,
+  b {
+    flex: none;
+  }
+  button {
+    min-height: 36px;
+    i {
+      width: 22px;
+      height: 12px;
+      border-radius: 9px;
+      background: #566878;
+      padding: 2px;
+    }
+    i::after {
+      content: "";
+      display: block;
+      width: 8px;
+      height: 8px;
+      background: white;
+      border-radius: 50%;
+    }
+    &[aria-checked="true"] {
+      border-color: v.$border-gold;
+      color: v.$gold-bright;
+      i {
+        background: v.$gold;
+      }
+      i::after {
+        transform: translateX(10px);
+      }
+    }
+  }
+}
+.room-odds {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 22px);
+  min-height: 32px;
+  padding: 5px 10px;
+  background: rgba(10, 17, 24, 0.9);
+  border-bottom: 1px solid v.$border-subtle;
+  font-size: 0.8rem;
+  color: v.$text-secondary;
+  font-variant-numeric: tabular-nums;
+  > span {
+    flex: none;
+    color: v.$gold-bright;
+  }
+  > div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    i {
+      flex: none;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 9em;
+    }
+    strong {
+      color: v.$text-primary;
+    }
+  }
+  @media (max-width: 680px) {
+    min-height: 28px;
+    font-size: 0.74rem;
+    padding-inline: 5px;
+    gap: 10px;
+    > div {
+      gap: 4px;
+    }
+    > div span {
+      display: none;
+    }
+  }
+}

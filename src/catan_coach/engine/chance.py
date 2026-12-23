@@ -7,6 +7,11 @@ from collections import Counter
 from collections.abc import Iterator
 
 from catanatron.game import Game
+from catanatron.models.decks import (
+    freqdeck_from_listdeck,
+    starting_devcard_bank,
+    starting_resource_bank,
+)
 from catanatron.models.enums import DEVELOPMENT_CARDS, RESOURCES, Action, ActionRecord, ActionType
 from catanatron.models.player import Color
 from catanatron.state_functions import (
@@ -48,7 +53,25 @@ def deal_for_viewer(
     """Shuffle unknown ownership on a private copy. None means a public spectator."""
     state = game.state
     for development in (False,) if resources_only else (True, False):
-        pool = _hidden_pool(game, development=development, observer=observer)
+        if observer is not None:
+            pool = _hidden_pool(game, development=development, observer=observer)
+        elif development:
+            # The whole table knows the played cards, not which seat drew each
+            # remaining card. Do not consult the authoritative deck or its order.
+            pool = list(starting_devcard_bank())
+            for color in state.colors:
+                key = player_key(state, color)
+                for card in DEVELOPMENT_CARDS:
+                    for _ in range(state.player_state[f"{key}_PLAYED_{card}"]):
+                        pool.remove(card)
+        else:
+            # Resource bank changes can reveal private discards. A shared
+            # estimate draws from the whole supply using only public hand sizes.
+            pool = [
+                r
+                for r, n in zip(RESOURCES, starting_resource_bank(), strict=True)
+                for _ in range(n)
+            ]
         reserved: dict[int, list[str]] = {}
         if not development and state.is_resolving_trade:
             # Preserve public commitments, without giving search access to the
@@ -88,6 +111,8 @@ def deal_for_viewer(
                 )
         if development:
             state.development_listdeck = pool
+        elif observer is None:
+            state.resource_freqdeck = freqdeck_from_listdeck(pool)
 
 
 def monopoly_worlds(game: Game, action: Action) -> Iterator[tuple[float, Game]]:

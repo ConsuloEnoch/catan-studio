@@ -21,6 +21,9 @@ import { isTabOrShift, type InteractionEvent } from "../utils/events";
 
 import "./LeftDrawer.scss";
 
+type SeatOdds = Pick<WinProbabilitiesResponse, "win_probabilities"> &
+  Partial<Pick<WinProbabilitiesResponse, "deltas">>;
+
 function DrawerContent({
   gameState,
   bots,
@@ -33,7 +36,7 @@ function DrawerContent({
 }: {
   gameState: GameState;
   bots?: Room["bots"];
-  winData?: WinProbabilitiesResponse | null;
+  winData?: SeatOdds | null;
   hideWinRate?: boolean;
   playMode?: PlayMode;
   onPlayModeChange?: (mode: PlayMode) => void;
@@ -59,16 +62,19 @@ function DrawerContent({
         </div>
       )}
 
-      <div className="drawer-section-label">
-        {isZh ? "玩家状态" : "Seats"}
-      </div>
+      <div className="drawer-section-label">{isZh ? "玩家状态" : "Seats"}</div>
       <div className="players-stack">
         {gameState.colors.map((color) => {
           const key = playerKey(gameState, color);
           const bot = bots?.[color];
           const name = bot
-            ? [colorName(color, locale),botMeta(bot.key, "AI", locale).tier,bot.params.gnn ? "GNN-S" : null]
-                .filter(Boolean).join(" · ")
+            ? [
+                colorName(color, locale),
+                botMeta(bot.key, "AI", locale).tier,
+                bot.params.gnn ? "GNN-S" : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
             : gameState.player_names?.[color];
           return (
             <React.Fragment key={color}>
@@ -78,10 +84,12 @@ function DrawerContent({
                 color={color}
                 name={name}
                 finalScore={gameState.final_scores?.[color]}
-                isCurrent={!gameState.winning_color && gameState.current_color === color}
+                isCurrent={
+                  !gameState.winning_color && gameState.current_color === color
+                }
                 isHuman={humanColor === color}
                 winProbability={winData?.win_probabilities[color]}
-                winDelta={winData?.deltas[color]}
+                winDelta={winData?.deltas?.[color]}
                 hideWinRate={hideWinRate}
               />
             </React.Fragment>
@@ -104,7 +112,10 @@ function DrawerContent({
             .map((actionRecord, i) => (
               <div
                 key={i}
-                className={cn("log-row", `seat-${actionRecord[0][0].toLowerCase()}`)}
+                className={cn(
+                  "log-row",
+                  `seat-${actionRecord[0][0].toLowerCase()}`,
+                )}
               >
                 {actionRecordText(gameState, actionRecord, locale)}
               </div>
@@ -125,7 +136,7 @@ export default function LeftDrawer({
   onPresentationDelay,
 }: {
   bots?: Room["bots"];
-  winData?: WinProbabilitiesResponse | null;
+  winData?: SeatOdds | null;
   hideWinRate?: boolean;
   playMode?: PlayMode;
   onPlayModeChange?: (mode: PlayMode) => void;

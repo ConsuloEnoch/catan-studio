@@ -18,7 +18,18 @@ export interface RoomInfo {
   public_url?: string;
 }
 
-export interface Heartbeat {
+export interface WinRateSetting {
+  show_win_rates: boolean;
+  win_rate_version: number;
+}
+
+export interface RoomOdds {
+  state_index: number;
+  fallback: boolean;
+  win_probabilities: Partial<Record<Color, number>>;
+}
+
+export interface Heartbeat extends Partial<WinRateSetting> {
   revision: number;
   online: Color[];
   waited?: boolean;
@@ -196,6 +207,7 @@ export async function pollRoom(
   signal: AbortSignal,
   seen: string,
   chatAfter: number,
+  displayVersion = 0,
 ) {
   const config = authorized(code);
   return (
@@ -206,8 +218,37 @@ export async function pollRoom(
         Prefer: "wait=4",
         "X-Room-Reactions": seen || "none",
         "X-Room-Chat": String(chatAfter),
+        "X-Room-Display": String(displayVersion),
       },
       params: { since },
+      signal,
+    })
+  ).data;
+}
+
+export async function setRoomWinRates(
+  code: string,
+  enabled: boolean,
+  version: number,
+) {
+  return (
+    await axios.post<WinRateSetting>(
+      url + "/" + code + "/win-rates",
+      { enabled, version },
+      authorized(code),
+    )
+  ).data;
+}
+
+export async function roomOdds(
+  code: string,
+  index: number,
+  signal: AbortSignal,
+) {
+  return (
+    await axios.get<RoomOdds>(url + "/" + code + "/win-probabilities", {
+      ...authorized(code),
+      params: { state_index: index },
       signal,
     })
   ).data;

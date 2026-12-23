@@ -11,7 +11,7 @@ from uuid import uuid4
 from catan_coach.domain.prediction import WinProbabilityModel
 
 # Bump when observation semantics change without renaming a feature.
-_FEATURE_VERSION = 3
+_FEATURE_VERSION = 4
 
 
 def model_key(model: WinProbabilityModel) -> str:
