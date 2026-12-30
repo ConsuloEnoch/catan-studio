@@ -15,3 +15,12 @@ out/
 *.txt.gz
 *.png
 !docs/**/*.png
+!sea/docs/*.png
+!unified/docs/*.png
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.db-*
+*.exe

@@ -1,0 +1,14 @@
+data/
+saves/
+runtime/
+release/
+.impeccable/
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+output/
+*.class
+*.jar

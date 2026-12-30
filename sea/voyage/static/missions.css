@@ -1,0 +1,529 @@
+/* The picker stays on the existing nautical chart. */
+.voyage-bar,
+.change-scenario,
+.scale-picker,
+.chart-pick,
+.code-pick,
+.mission-bar,
+.voyage-option,
+.job-row,
+.job-cost,
+.floors,
+.port-picks,
+.mission-bar strong,
+.mission-bar span {
+  display: flex;
+  align-items: center;
+}
+.voyage-bar {
+  justify-content: center;
+  gap: 14px;
+}
+.change-scenario,
+.scale-picker {
+  padding: 4px;
+  gap: 3px;
+  background: #062730;
+  box-shadow: inset 0 0 0 1px #ecc27873;
+  border-radius: 11px;
+}
+.change-scenario .iconbutton {
+  color: #f1dfbb;
+  width: 34px;
+  min-height: 38px;
+}
+.chart-pick {
+  padding: 0 10px;
+  gap: 9px;
+  color: #fff0c5;
+  font-weight: 650;
+}
+.chart-pick b {
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  color: #e4be82;
+  font-variant-numeric: tabular-nums;
+}
+.scale-picker button {
+  font-size: 0.92rem;
+  color: #dcebe9;
+  line-height: 1;
+  padding: 0 19px;
+  border-radius: 7px;
+  min-height: 38px;
+}
+.scale-picker button:enabled:hover,
+.change-scenario .chart-pick:hover {
+  color: white;
+  background: #ffffff14;
+}
+.scale-picker button[aria-pressed="true"] {
+  color: #16262a;
+  background: #f7d08b;
+  opacity: 1;
+}
+.scale-picker button[aria-pressed="true"]:hover {
+  background: #ffe1a5;
+  color: #152527;
+}
+.scene-desc {
+  min-height: 1.5em;
+  max-width: 92%;
+  text-wrap: balance;
+}
+.chart-bottom {
+  padding-top: 8px;
+  gap: 10px;
+}
+.code-pick {
+  justify-content: center;
+  gap: 10px;
+  background: #071a25df;
+  padding: 0 9px;
+  border-radius: 9px;
+}
+.code-pick button {
+  font-size: 0.87rem;
+  color: #c4dfe3;
+}
+.code-pick b {
+  color: #ffdb98;
+  letter-spacing: 0.07em;
+}
+.preview-chart {
+  display: grid;
+  place-items: center;
+}
+.scenario-dialog.wide {
+  width: min(790px, 96vw);
+}
+.voyage-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+}
+.voyage-option {
+  gap: 12px;
+  justify-content: flex-start;
+  padding: 14px 12px;
+  background: #1b333e;
+  border-radius: 11px;
+  min-height: 75px;
+  text-align: left;
+  box-shadow: inset 0 0 0 1px #ffffff10;
+}
+.voyage-option:hover {
+  background: #214451;
+}
+.voyage-option[aria-pressed="true"] {
+  background: #283d3d;
+  box-shadow: inset 0 0 0 1.4px #f1c373;
+}
+.voyage-medal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #102732;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  color: #89d6d4;
+}
+.voyage-option:nth-child(3n + 1) .voyage-medal {
+  color: #f1c374;
+}
+.voyage-option:nth-child(3n + 2) .voyage-medal {
+  color: #a0caff;
+}
+.voyage-copy {
+  flex: 1;
+}
+.voyage-copy b,
+.voyage-copy small {
+  display: block;
+}
+.voyage-copy b {
+  color: #fbf4da;
+  font-size: 1.04rem;
+  letter-spacing: 0.02em;
+}
+.voyage-copy small {
+  font-size: 0.83rem;
+  margin-top: 5px;
+}
+.voyage-option .goal-tag {
+  font-size: 0.88rem;
+  color: #ffd789;
+  font-weight: 500;
+}
+.voyage-option > .ico {
+  color: #afc7ca;
+}
+.voyage-option[aria-pressed="true"] > .ico {
+  color: var(--gold);
+}
+#key-form .note {
+  margin-top: 12px;
+}
+.guide-index {
+  margin: 18px 0;
+  color: var(--gold);
+  background: #0c202b;
+  padding: 11px 14px;
+  border-radius: 9px;
+}
+.guide-index summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.guide-index[open] summary {
+  margin-bottom: 12px;
+}
+.mission-bar {
+  background: #16323c;
+  justify-content: space-between;
+  padding: 5px 16px;
+  gap: 14px;
+  text-align: left;
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--gold);
+  border-bottom: 1px solid #ffffff12;
+}
+.mission-bar strong {
+  gap: 7px;
+  white-space: nowrap;
+}
+.mission-bar small {
+  flex: 1;
+  text-align: left;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  color: #c0dbdd;
+}
+.mission-bar span {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  color: #d6e9e7;
+  gap: 5px;
+}
+.mission-bar.available span {
+  color: #102223;
+  background: var(--gold);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-weight: 700;
+}
+.mission-bar:hover {
+  background: #20404b;
+}
+.mission-bar:focus-visible {
+  outline-offset: -2px;
+}
+.mission-doc h3 {
+  color: var(--gold);
+  margin-top: 17px;
+}
+.mission-doc .job-row {
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--thin);
+  padding: 12px 0;
+  font-size: 0.92rem;
+}
+.job-row small {
+  display: block;
+  margin-top: 6px;
+}
+.job-row > span {
+  line-height: 1.55;
+}
+.job-row .material,
+.job-cost .material {
+  font-size: 0.83rem;
+}
+.mission-doc .job-row .btn {
+  max-width: 48%;
+  min-height: 38px;
+}
+.mission-doc .job-row .btn:disabled {
+  opacity: 0.8;
+}
+.mission-doc .job-row .who {
+  color: var(--seat);
+  display: inline-flex;
+}
+.job-cost {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.projects {
+  display: grid;
+  gap: 9px;
+}
+.project {
+  border-radius: 10px;
+  background: #0e1e2a;
+  padding: 13px 16px;
+}
+.project.mine {
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.project .job-row {
+  border: none;
+  padding: 0 0 11px;
+}
+.floors {
+  margin-left: auto;
+  gap: 3px;
+}
+.floors i {
+  width: 16px;
+  height: 9px;
+  border-radius: 2px;
+  background: #36505d;
+}
+.floors i.complete {
+  background: var(--gold);
+}
+.port-picks {
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.gift-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gift-list > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  background: #0d212e;
+  padding: 10px;
+  border-radius: 7px;
+}
+.gift-list small {
+  max-width: 50%;
+  overflow-wrap: anywhere;
+}
+.result-mission {
+  text-align: center;
+  color: #eec079;
+  font-size: 0.9rem;
+}
+.mission-marker,
+.fort-mark {
+  pointer-events: none;
+  font-weight: 700;
+  font-family: var(--sans);
+}
+.mission-marker text,
+.fort-mark text {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.ridge-label {
+  font: 700 22px var(--serif);
+  fill: #85451b;
+  stroke: #ffffd8;
+  stroke-width: 3;
+  paint-order: stroke;
+}
+.oasis-mark circle {
+  fill: #135547;
+  stroke: #f9d9a0;
+  stroke-width: 1.5;
+}
+.oasis-mark text {
+  font-size: 15px;
+  font-weight: bold;
+  fill: #fff6df;
+}
+@media (max-width: 1020px) {
+  .mission-bar {
+    gap: 10px;
+    padding: 4px 11px;
+  }
+  .change-scenario .chart-pick {
+    padding: 0 5px;
+  }
+  .scale-picker button {
+    padding: 0 13px;
+  }
+}
+@media (max-width: 680px) {
+  .voyage-list {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .voyage-option {
+    padding: 8px 12px;
+    min-height: 60px;
+    gap: 11px;
+  }
+  .voyage-medal {
+    width: 35px;
+    height: 35px;
+  }
+  .voyage-copy b {
+    font-size: 0.94rem;
+  }
+  .voyage-copy small {
+    font-size: 0.76rem;
+    margin-top: 3px;
+  }
+  .voyage-bar {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .change-scenario,
+  .scale-picker {
+    padding: 3px;
+    gap: 1px;
+  }
+  .change-scenario .iconbutton {
+    width: 28px;
+    min-height: 33px;
+  }
+  .chart-pick {
+    font-size: 0.84rem;
+    gap: 5px;
+    min-height: 33px;
+  }
+  .chart-pick > .ico {
+    display: none;
+  }
+  .chart-pick b {
+    font-size: 0.72rem;
+  }
+  .scale-picker button {
+    padding: 0 8px;
+    min-height: 33px;
+    font-size: 0.83rem;
+  }
+  .chart-bottom {
+    padding-left: 6px;
+    padding-right: 6px;
+    gap: 5px;
+  }
+  .code-pick button.btn,
+  .code-pick button {
+    min-height: 29px;
+    font-size: 0.75rem;
+  }
+  .mission-bar {
+    min-height: 33px;
+    gap: 6px;
+    font-size: 0.77rem;
+    padding: 4px 8px;
+  }
+  .mission-bar small,
+  .mission-bar span {
+    font-size: 0.74rem;
+  }
+  .mission-bar strong .ico {
+    display: none;
+  }
+  .mission-bar.available span {
+    padding: 4px 7px;
+  }
+  .mission-bar span {
+    gap: 1px;
+  }
+  .mission-doc .job-row {
+    font-size: 0.83rem;
+  }
+  .mission-doc .job-row .material {
+    font-size: 0.75rem;
+  }
+  .mission-doc .job-row .btn {
+    font-size: 0.8rem;
+  }
+  .gift-list {
+    grid-template-columns: 1fr;
+  }
+  .job-cost {
+    gap: 2px;
+  }
+  .floors i {
+    width: 11px;
+  }
+  .project {
+    padding: 12px 11px;
+  }
+}
+@media (max-width: 460px) {
+  .chart-top .rose {
+    position: absolute;
+    width: 38px;
+    top: 11px;
+    right: 18px;
+  }
+  .chart-top .chart-meta {
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .chart-meta > span {
+    gap: 4px;
+  }
+  .chart-top .chart-meta .ico {
+    flex: none;
+  }
+}
+@media (max-width: 365px) {
+  .chart-top .rose {
+    width: 30px;
+    right: 15px;
+  }
+  .voyage-option .goal-tag {
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+  .voyage-option {
+    gap: 7px;
+    padding-inline: 9px;
+  }
+  .chart-top {
+    padding-left: 14%;
+    padding-right: 12px;
+  }
+  .chart-top .chart-meta {
+    gap: 8px;
+    font-size: 0.72rem;
+  }
+  .scale-picker button {
+    padding: 0 6px;
+  }
+  .change-scenario .iconbutton {
+    width: 25px;
+  }
+  .chart-pick {
+    font-size: 0.8rem;
+  }
+  .mission-bar strong {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .mission-bar {
+    min-height: 28px;
+    font-size: 0.78rem;
+    padding-block: 2px;
+  }
+  .mission-bar small,
+  .mission-bar span {
+    font-size: 0.72rem;
+  }
+  .mission-bar.available span {
+    padding: 2px 6px;
+  }
+}

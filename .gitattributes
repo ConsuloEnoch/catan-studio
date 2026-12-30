@@ -5,3 +5,12 @@
 /docs/experiments/*/*.json text eol=lf
 /docs/experiments/*/*.txt text eol=lf
 /docs/experiments/*/report.md text eol=lf
+/sea/** text=auto eol=lf
+/sea/*.cmd text eol=crlf
+# Keep the third-party license byte-identical to the distributed QR component.
+/sea/voyage/static/QR-LICENSE.txt -text whitespace=cr-at-eol,-blank-at-eol
+/sea/**/*.webp binary
+/sea/**/*.png binary
+/unified/** text=auto eol=lf
+/unified/**/*.png binary
+/unified/**/*.npz binary

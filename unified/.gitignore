@@ -1,0 +1,7 @@
+/build/
+/release/
+__pycache__/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+*.pyc
