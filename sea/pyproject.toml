@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sea-odds"
+version = "2.0.0"
+description = "Catan Studio maritime LightGBM forecasts for four-seat games"
+requires-python = ">=3.11"
+dependencies = ["lightgbm>=4.6,<5", "numpy>=2,<3"]
+
+[project.optional-dependencies]
+play = ["Flask>=3.1,<4","waitress>=3.0.2,<4"]
+research = ["pandas>=2,<4","pytest>=8","ruff>=0.14","mypy>=1.14"]
+
+[tool.setuptools.packages.find]
+include = ["sea_odds*"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["data", "output"]
+
+[tool.ruff.lint]
+select = ["E","F","I","UP","B","SIM","RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"voyage/**/*.py" = ["RUF001"]
+# Embedded project sources are literal strings with one line per file.
+"Sea-Expedition-Colab.ipynb" = ["E501", "RUF001"]
+
+[tool.pytest.ini_options]
+testpaths = ["voyage/tests"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["sea_odds","voyage","expedition","tools"]
+check_untyped_defs = true
+ignore_missing_imports = true

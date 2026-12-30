@@ -1,0 +1,102 @@
+/* Limit custom gestures to the map. Hands, chat and menus retain native scrolling. */
+.board-container > .camera-view,
+.camera-plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow-anchor: none;
+}
+.board-container > .camera-view,
+.play-map:has(.camera-plane) {
+  overscroll-behavior: contain;
+  overflow: hidden;
+  contain: layout paint;
+}
+.camera-plane {
+  transform-origin: center center;
+  transition: none;
+}
+.camera-plane.is-moving {
+  will-change: transform;
+}
+.camera-view .board .build-target,
+.camera-view .board .build-target::before,
+.camera-plane .map-svg .target {
+  touch-action: none;
+}
+.board-container .board-zoom.mobile-camera {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  z-index: 12;
+  top: 8px;
+  right: 8px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(7, 23, 34, 0.9);
+  border-radius: 11px;
+}
+.board-container .board-zoom.mobile-camera button,
+.play-map .map-tools .iconbutton {
+  display: grid;
+  place-items: center;
+  color: #f5e5ba;
+  touch-action: manipulation;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 0;
+  width: 39px;
+  height: 39px;
+  min-height: 39px;
+  cursor: pointer;
+}
+.board-container .board-zoom.mobile-camera button:active,
+.play-map .map-tools .iconbutton:active {
+  background: #315364;
+}
+.board-container .board-zoom.mobile-camera button:focus-visible,
+.play-map .map-tools .iconbutton:focus-visible {
+  outline: 2px solid #efc371;
+}
+@media (pointer: coarse), (max-width: 959px) {
+  .camera-plane .map-svg .target-face,
+  .camera-plane .map-svg .origin,
+  .camera-plane .map-svg .land.produced .number,
+  .camera-plane .board .port-pier,
+  .camera-plane .board .port .card-art,
+  .camera-plane .board .port .port-ship {
+    filter: none;
+  }
+  .camera-plane .map-svg .target-face {
+    transition: none;
+  }
+  .camera-plane .map-svg .hinted {
+    stroke-width: 5;
+  }
+  .camera-plane .board .pulse::after,
+  .camera-plane .board .number-token.flashing {
+    animation: none;
+  }
+  .camera-plane .board .heat-ring {
+    transition: none;
+  }
+  .camera-plane .board .heat-ring:hover {
+    transform: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .board-container .board-zoom.mobile-camera button,
+  .play-map .map-tools .iconbutton {
+    min-height: 34px;
+    width: 35px;
+    height: 34px;
+  }
+}

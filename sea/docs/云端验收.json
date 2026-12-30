@@ -1,0 +1,172 @@
+{
+  "export": [
+    "166e9b2fece638090685bca5e1ae0e85a136802aa711f6c71465da4057c17f36",
+    "229b46bb053c13e8c3888beb1fe8cd2090d3b062c1a64b9572addd90aa8dd855"
+  ],
+  "partitions": {
+    "train": {
+      "completed": 5831,
+      "positions": 116620,
+      "dropped": [
+        248310086
+      ]
+    },
+    "cal": {
+      "completed": 1080,
+      "positions": 21600,
+      "dropped": []
+    },
+    "test": {
+      "completed": 2592,
+      "positions": 51840,
+      "dropped": []
+    },
+    "stress": {
+      "completed": 864,
+      "positions": 17280,
+      "dropped": []
+    }
+  },
+  "deployed": {
+    "test": {
+      "public": {
+        "n": 2592,
+        "brier": 0.12188087792014227,
+        "vp": 0.160628718824546,
+        "ece": 0.008506531281338605,
+        "vp_interval": [
+          -0.04152328698682005,
+          -0.03603326454260857
+        ],
+        "constant_interval": [
+          -0.06892605600289402,
+          -0.06245331297323002
+        ],
+        "absolute_ci": [
+          0.11857394399710598,
+          0.12504668702677
+        ]
+      },
+      "personal": {
+        "n": 2592,
+        "brier": 0.12178719691038747,
+        "vp": 0.160628718824546,
+        "ece": 0.008440850588439125,
+        "vp_interval": [
+          -0.04162364210215934,
+          -0.03613469900995989
+        ],
+        "constant_interval": [
+          -0.06901607977420283,
+          -0.0625524849722761
+        ],
+        "absolute_ci": [
+          0.11848392022579718,
+          0.1249475150277239
+        ]
+      }
+    },
+    "stress": {
+      "public": {
+        "n": 864,
+        "brier": 0.11874972313914972,
+        "vp": 0.16202468095159436,
+        "ece": 0.00840250227256638,
+        "vp_interval": [
+          -0.04813326434751663,
+          -0.03823618006412322
+        ],
+        "constant_interval": [
+          -0.07436147559134663,
+          -0.0628388550156149
+        ],
+        "absolute_ci": [
+          0.11313852440865337,
+          0.12466114498438512
+        ]
+      },
+      "personal": {
+        "n": 864,
+        "brier": 0.11861962710433537,
+        "vp": 0.16202468095159436,
+        "ece": 0.008189245104772095,
+        "vp_interval": [
+          -0.048269003547026165,
+          -0.038358410276640206
+        ],
+        "constant_interval": [
+          -0.0744933502366117,
+          -0.06291526575988841
+        ],
+        "absolute_ci": [
+          0.1130066497633883,
+          0.12458473424011159
+        ]
+      }
+    }
+  },
+  "unique_boards": 10368,
+  "forecast_columns": 143,
+  "weights": "82330c42d103b2c048905c3b7a70770c38d3867a5a6ce32f366beb27e54b1117",
+  "accepted": [
+    "SC_NSHO/small",
+    "SC_NSHO/large",
+    "SC_4ISL/small",
+    "SC_4ISL/large",
+    "SC_FOG/small",
+    "SC_FOG/medium",
+    "SC_FOG/large",
+    "SC_TTD/small",
+    "SC_TTD/medium",
+    "SC_TTD/large",
+    "SC_FTRI/small",
+    "SC_FTRI/medium",
+    "SC_FTRI/large",
+    "SC_CLVI/small",
+    "SC_CLVI/medium",
+    "SC_CLVI/large",
+    "SC_PIRI/small",
+    "SC_PIRI/medium",
+    "SC_PIRI/large",
+    "SC_WOND/small",
+    "SC_WOND/medium",
+    "SC_WOND/large",
+    "SC_NEW/small",
+    "SC_NEW/medium",
+    "SC_NEW/large"
+  ],
+  "retained": [
+    "SC_NSHO/medium",
+    "SC_4ISL/medium"
+  ],
+  "unsupported": [],
+  "runtime": {
+    "distinct": 1728,
+    "evidence": "ed5eb4702641be1bc3a411da4a275a681f6730943321fa9b4b4d247ecd2d5973",
+    "overall": {
+      "requested": 1728,
+      "completed": 1728,
+      "snapshots": 41472,
+      "with_captain": 216,
+      "final_round": 0,
+      "mean_turns": 100.21122685185185,
+      "vp": 0.16111104139964535,
+      "public": {
+        "brier": 0.12090653345107229,
+        "ece": 0.006179888955328848,
+        "ci95_delta_vp": [
+          -0.043518881338009505,
+          -0.03700605373256205
+        ]
+      },
+      "personal": {
+        "brier": 0.12087215519992486,
+        "ece": 0.0059421743824275685,
+        "ci95_delta_vp": [
+          -0.04353277210686017,
+          -0.037035554559677594
+        ]
+      }
+    }
+  }
+}
