@@ -1,0 +1,558 @@
+import React, { useState, useRef, useEffect, useContext, useCallback } from "react";
+import { Button } from "@mui/material";
+import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import BuildIcon from "@mui/icons-material/Build";
+import NavigateNextIcon from "@mui/icons-material/NavigateNext";
+import MenuItem from "@mui/material/MenuItem";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Grow from "@mui/material/Grow";
+import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
+import MenuList from "@mui/material/MenuList";
+import SimCardIcon from "@mui/icons-material/SimCard";
+import { useParams } from "react-router-dom";
+import { useSnackbar } from "notistack";
+
+import Hidden from "../components/Hidden";
+import Prompt from "../components/Prompt";
+import ResourceCards from "../components/ResourceCards";
+import ResourceSelector from "../components/ResourceSelector";
+import DiscardPlannerDialog from "../components/DiscardPlannerDialog";
+import { BuildMenu, TradeMenu, type Deal, type Piece } from "@table/Commerce";
+import { classicGoods, classicReply, bankOrder } from "@table/classicGoods";
+import { useLocale } from "../i18n";
+import { store } from "../store";
+import ACTIONS from "../actions";
+import type { GameAction, LiveAnalysis, ResourceCard } from "../utils/api.types";
+import { getHumanColor, isPlayersTurn, playerKey } from "../utils/stateUtils";
+import { getState, postAction } from "../utils/apiClient";
+import { RoomActions, usePlayAction } from "../hooks/usePlayAction";
+import { useDiscardBatchSubmission } from "../hooks/useDiscardBatchSubmission";
+import { RESOURCE_ORDER } from "../utils/resources";
+import "./ActionsToolbar.scss";
+
+function PlayButtons({
+  analysis,
+  loadingPlan,
+}: {
+  analysis?: LiveAnalysis | null;
+  loadingPlan?: boolean;
+}) {
+  const { gameId } = useParams();
+  const { locale, isZh } = useLocale();
+  if (!gameId) {
+    return null;
+  }
+  const { state, dispatch } = useContext(store);
+  const { enqueueSnackbar } = useSnackbar();
+  const [resourceSelectorOpen, setResourceSelectorOpen] = useState(false);
+  const [discardPlannerOpen, setDiscardPlannerOpen] = useState(false);
+  const [buildOpen, setBuildOpen] = useState(false);
+  const [offerOpen, setOfferOpen] = useState(() => {
+    const prompt = state.gameState?.current_prompt;
+    return (
+      (prompt === "DECIDE_TRADE" || prompt === "DECIDE_ACCEPTEES") &&
+      !document.querySelector(".room-chat") &&
+      !document.activeElement?.matches("textarea,input,[contenteditable=true]")
+    );
+  });
+  const { isSubmitting, submitDiscardBatch } = useDiscardBatchSubmission();
+
+  const stateIndex = state.gameState!.state_index;
+  const send = useContext(RoomActions);
+  const play = usePlayAction();
+  const carryOutAction = useCallback((action: GameAction) => () => play(action), [play]);
+
+  const { gameState, isPlayingMonopoly, isPlayingYearOfPlenty, isRoadBuilding } = state;
+  if (gameState === null) {
+    return null;
+  }
+  const key = playerKey(gameState, gameState.current_color);
+  const isRoll =
+    gameState.current_prompt === "PLAY_TURN" && !gameState.player_state[`${key}_HAS_ROLLED`];
+  const isDiscard = gameState.current_prompt === "DISCARD";
+  const isMoveRobber = gameState.current_prompt === "MOVE_ROBBER";
+  const isPlayingDevCard = isPlayingMonopoly || isPlayingYearOfPlenty || isRoadBuilding;
+  const playableDevCardTypes = new Set(
+    gameState.current_playable_actions
+      .filter((action) => action[1].startsWith("PLAY"))
+      .map((action) => action[1]),
+  );
+  const humanColor = getHumanColor(gameState);
+  const discardActionType =
+    gameState.current_playable_actions.find((action) => action[1] === "DISCARD_RESOURCE")?.[1] ??
+    "DISCARD_RESOURCE";
+  const setIsPlayingMonopoly = useCallback(() => {
+    dispatch({ type: ACTIONS.SET_IS_PLAYING_MONOPOLY });
+  }, [dispatch]);
+  const getDiscardResourceCounts = useCallback(() => {
+    return RESOURCE_ORDER.reduce(
+      (counts, resource) => {
+        const inHand = gameState.player_state[`${key}_${resource}_IN_HAND`];
+        if (typeof inHand === "number" && inHand > 0) {
+          counts[resource] = inHand;
+        }
+        return counts;
+      },
+      {} as Partial<Record<ResourceCard, number>>,
+    );
+  }, [gameState.player_state, key]);
+  const getValidYearOfPlentyOptions = useCallback(() => {
+    return gameState.current_playable_actions
+      .filter((action) => action[1] === "PLAY_YEAR_OF_PLENTY")
+      .map((action) => action[2]);
+  }, [gameState.current_playable_actions]);
+  const handleResourceSelection = useCallback(
+    async (selectedResources: ResourceCard | ResourceCard[]) => {
+      setResourceSelectorOpen(false);
+      if (isPlayingMonopoly) {
+        await play([humanColor, "PLAY_MONOPOLY", selectedResources as ResourceCard]);
+      } else if (isPlayingYearOfPlenty) {
+        await play([
+          humanColor,
+          "PLAY_YEAR_OF_PLENTY",
+          selectedResources as [ResourceCard] | [ResourceCard, ResourceCard],
+        ]);
+      }
+    },
+    [play, humanColor, isPlayingMonopoly, isPlayingYearOfPlenty],
+  );
+  const handleOpenResourceSelector = useCallback(() => {
+    setResourceSelectorOpen(true);
+  }, []);
+  const handleOpenDiscardPlanner = useCallback(() => {
+    setDiscardPlannerOpen(true);
+  }, []);
+  const handleDiscardSelection = useCallback(
+    async (resources: ResourceCard[]) => {
+      setDiscardPlannerOpen(false);
+      if (send) {
+        return send(
+          stateIndex,
+          resources.map((resource) => [humanColor, discardActionType, resource]),
+        );
+      }
+      try {
+        const nextGameState = await submitDiscardBatch({
+          discardActionType,
+          gameId,
+          stateIndex,
+          humanColor,
+          resources,
+        });
+        dispatch({ type: ACTIONS.SET_GAME_STATE, data: nextGameState });
+      } catch {
+        // A partial batch may have committed already. Never replay it blindly.
+        const latest = await getState(gameId).catch(() => null);
+        if (latest) dispatch({ type: ACTIONS.SET_GAME_STATE, data: latest });
+        enqueueSnackbar(
+          locale === "zh"
+            ? latest
+              ? "弃牌提交中断，已同步最新手牌。"
+              : "无法同步手牌，请刷新后查看。"
+            : latest
+              ? "Submission interrupted. Hand refreshed."
+              : "Reload to check your hand.",
+          { variant: "warning" },
+        );
+      }
+    },
+    [
+      discardActionType,
+      send,
+      gameId,
+      stateIndex,
+      humanColor,
+      submitDiscardBatch,
+      dispatch,
+      enqueueSnackbar,
+      locale,
+    ],
+  );
+  const setIsPlayingYearOfPlenty = useCallback(() => {
+    dispatch({ type: ACTIONS.SET_IS_PLAYING_YEAR_OF_PLENTY });
+  }, [dispatch]);
+  const playRoadBuilding = carryOutAction([humanColor, "PLAY_ROAD_BUILDING", null]);
+  const playKnightCard = carryOutAction([humanColor, "PLAY_KNIGHT_CARD", null]);
+
+  const useItems = [
+    {
+      label: isZh ? "垄断卡" : "Monopoly",
+      disabled: !playableDevCardTypes.has("PLAY_MONOPOLY"),
+      onClick: setIsPlayingMonopoly,
+    },
+    {
+      label: isZh ? "丰收年" : "Year of Plenty",
+      disabled: !playableDevCardTypes.has("PLAY_YEAR_OF_PLENTY"),
+      onClick: setIsPlayingYearOfPlenty,
+    },
+    {
+      label: isZh ? "修路卡" : "Road Building",
+      disabled: !playableDevCardTypes.has("PLAY_ROAD_BUILDING"),
+      onClick: playRoadBuilding,
+    },
+    {
+      label: isZh ? "骑士卡" : "Knight",
+      disabled: !playableDevCardTypes.has("PLAY_KNIGHT_CARD"),
+      onClick: playKnightCard,
+    },
+  ];
+
+  const goods = classicGoods(gameState, locale, analysis);
+  const pickPiece = (k: Piece) => {
+    if (k === "buy") return void play([humanColor, "BUY_DEVELOPMENT_CARD", null]);
+    if (k === "town") dispatch({ type: ACTIONS.SET_IS_BUILDING_SETTLEMENT });
+    if (k === "city") dispatch({ type: ACTIONS.SET_IS_BUILDING_CITY });
+    if (k === "road") dispatch({ type: ACTIONS.TOGGLE_BUILDING_ROAD });
+  };
+  const placeOrder = async (order: Deal) => {
+    try {
+      if (order.kind === "offer") {
+        await play([humanColor, "OFFER_TRADE", [...order.give, ...order.take]]);
+        return;
+      }
+      const request = { bank_trades: bankOrder(gameState, order, goods.rates) };
+      if (send) return await send(stateIndex, [request]);
+      const data = await postAction(gameId, stateIndex, request);
+      dispatch({ type: ACTIONS.SET_GAME_STATE, data });
+    } catch {
+      const latest = send ? null : await getState(gameId).catch(() => null);
+      if (latest && !send) dispatch({ type: ACTIONS.SET_GAME_STATE, data: latest });
+      enqueueSnackbar(
+        isZh ? "交易未确认，请核对最新手牌。" : "Trade not confirmed. Check your hand.",
+        { variant: "warning" },
+      );
+    }
+  };
+  const trading = offerOpen && (
+    <TradeMenu
+      goods={goods}
+      close={() => setOfferOpen(false)}
+      onDeal={(order) => void placeOrder(order)}
+      onReply={(reply) => {
+        const action = classicReply(gameState, reply);
+        if (action) void play(action);
+      }}
+    />
+  );
+
+  const setIsMovingRobber = useCallback(() => {
+    dispatch({ type: ACTIONS.SET_IS_MOVING_ROBBER });
+  }, [dispatch]);
+  const rollAction = carryOutAction([humanColor, "ROLL", null]);
+  const endTurnAction = carryOutAction([humanColor, "END_TURN", null]);
+
+  const primaryLabel = isDiscard
+    ? isZh
+      ? "弃牌"
+      : "DISCARD"
+    : isMoveRobber
+      ? isZh
+        ? "移强盗"
+        : "ROB"
+      : isPlayingYearOfPlenty || isPlayingMonopoly
+        ? isZh
+          ? "选资源"
+          : "SELECT"
+        : isRoll
+          ? isZh
+            ? "掷骰"
+            : "ROLL"
+          : isZh
+            ? "结束回合"
+            : "END";
+
+  if (gameState.is_initial_build_phase || isRoadBuilding) {
+    return (
+      <span className="placement-hint">
+        {gameState.current_prompt === "BUILD_INITIAL_SETTLEMENT"
+          ? isZh
+            ? "点选亮起的交叉口放置村庄"
+            : "Tap a highlighted corner to settle"
+          : isZh
+            ? "点选亮起的路段修路"
+            : "Tap a highlighted edge to build"}
+      </span>
+    );
+  }
+  if (goods.trade) {
+    return (
+      <>
+        <Button variant="contained" onClick={() => setOfferOpen(true)}>
+          {isZh ? "查看桌面报价" : "View offer"}
+        </Button>
+        {trading}
+      </>
+    );
+  }
+  if (state.isBuildingCity || state.isBuildingSettlement || state.isBuildingRoad) {
+    return (
+      <>
+        <span className="placement-hint">
+          {isZh ? "点选亮起的位置" : "Choose a highlighted site"}
+        </span>
+        <Button
+          variant="outlined"
+          onClick={() => dispatch({ type: ACTIONS.SET_GAME_STATE, data: gameState })}
+        >
+          {isZh ? "取消建造" : "Cancel build"}
+        </Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <OptionsButton
+        disabled={playableDevCardTypes.size === 0 || isPlayingDevCard}
+        menuListId="use-menu-list"
+        icon={<SimCardIcon />}
+        items={useItems}
+      >
+        {isZh ? "发展卡" : "Use"}
+      </OptionsButton>
+      <Button
+        variant="contained"
+        color="secondary"
+        startIcon={<BuildIcon />}
+        disabled={isPlayingDevCard}
+        onClick={() => setBuildOpen(true)}
+      >
+        {isZh ? "建造" : "Build"}
+      </Button>
+      <Button
+        variant="contained"
+        color="secondary"
+        startIcon={<AccountBalanceIcon />}
+        disabled={(!goods.canBank && !goods.canOffer) || isPlayingDevCard}
+        onClick={() => setOfferOpen(true)}
+      >
+        {isZh ? "交易" : "Trade"}
+      </Button>
+      <Button
+        className="primary-turn-btn"
+        disabled={gameState.is_initial_build_phase || isRoadBuilding || isSubmitting}
+        variant="contained"
+        color="primary"
+        startIcon={<NavigateNextIcon />}
+        onClick={
+          isDiscard
+            ? handleOpenDiscardPlanner
+            : isMoveRobber
+              ? setIsMovingRobber
+              : isPlayingYearOfPlenty || isPlayingMonopoly
+                ? handleOpenResourceSelector
+                : isRoll
+                  ? rollAction
+                  : endTurnAction
+        }
+      >
+        {primaryLabel}
+      </Button>
+      <ResourceSelector
+        open={resourceSelectorOpen}
+        onClose={() => {
+          setResourceSelectorOpen(false);
+          dispatch({ type: ACTIONS.CANCEL_MONOPOLY });
+          dispatch({ type: ACTIONS.CANCEL_YEAR_OF_PLENTY });
+        }}
+        options={getValidYearOfPlentyOptions()}
+        onSelect={handleResourceSelection}
+        mode={isPlayingMonopoly ? "monopoly" : "yearOfPlenty"}
+      />
+      {trading}
+      {buildOpen && <BuildMenu goods={goods} close={() => setBuildOpen(false)} onPick={pickPiece} />}
+      <DiscardPlannerDialog
+        key={stateIndex}
+        loadingPlan={loadingPlan}
+        open={discardPlannerOpen}
+        onClose={() => setDiscardPlannerOpen(false)}
+        onConfirm={handleDiscardSelection}
+        remainingDiscardCount={gameState.current_discard_count}
+        discardResourceCounts={getDiscardResourceCounts()}
+        plan={
+          isDiscard &&
+          analysis?.seat === humanColor &&
+          analysis.discard_plan?.state_index === stateIndex
+            ? analysis.discard_plan
+            : null
+        }
+        submitting={isSubmitting}
+      />
+    </>
+  );
+}
+
+export default function ActionsToolbar({
+  isBotThinking,
+  remaining = 0,
+  replayMode,
+  analysis,
+  loadingPlan,
+}: {
+  isBotThinking: boolean;
+  remaining?: number;
+  replayMode: boolean;
+  analysis?: LiveAnalysis | null;
+  loadingPlan?: boolean;
+}) {
+  const { state, dispatch } = useContext(store);
+  const { isZh } = useLocale();
+  const { gameState } = state;
+  if (gameState === null) {
+    return null;
+  }
+  const openLeftDrawer = useCallback(() => {
+    dispatch({
+      type: ACTIONS.SET_LEFT_DRAWER_OPENED,
+      data: true,
+    });
+  }, [dispatch]);
+
+  const waiting = !isPlayersTurn(gameState) || Boolean(gameState.winning_color);
+  const showTrade =
+    waiting &&
+    (gameState.current_prompt === "DECIDE_TRADE" || gameState.current_prompt === "DECIDE_ACCEPTEES");
+  const humanColor = getHumanColor(gameState);
+  return (
+    <div className="bottom-dock">
+      <div className="state-summary">
+        <Hidden breakpoint={{ size: "md", direction: "up" }}>
+          <Button
+            className="open-drawer-btn"
+            onClick={openLeftDrawer}
+            aria-label={isZh ? "玩家和行动日志" : "Players and action log"}
+          >
+            <PeopleAltOutlinedIcon />
+          </Button>
+        </Hidden>
+        {humanColor && (
+          <ResourceCards
+            playerState={gameState.player_state}
+            playerKey={playerKey(gameState, humanColor)}
+          />
+        )}
+      </div>
+      <div className="actions-toolbar">
+        {remaining > 0 && !showTrade && (
+          <div className="prompt">
+            {isZh ? `正在播放 · 还有 ${remaining} 步` : `Playing moves · ${remaining} left`}
+          </div>
+        )}
+        {!remaining && !waiting && !replayMode && (
+          <PlayButtons key={gameState.state_index} analysis={analysis} loadingPlan={loadingPlan} />
+        )}
+        {(!remaining || showTrade) && waiting && (
+          <Prompt gameState={gameState} isBotThinking={isBotThinking} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+type OptionItem = {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+};
+
+type OptionsButtonProps = {
+  menuListId: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  items: OptionItem[];
+  disabled: boolean;
+};
+
+function OptionsButton({ menuListId, icon, children, items, disabled }: OptionsButtonProps) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+
+  const handleToggle = () => {
+    setOpen((prevOpen) => !prevOpen);
+  };
+  const handleClose = (onClick?: () => void) => (event: MouseEvent | TouchEvent) => {
+    if (anchorRef.current && anchorRef.current.contains(event.target as Node)) {
+      return;
+    }
+    onClick?.();
+    setOpen(false);
+  };
+  function handleListKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      setOpen(false);
+    }
+  }
+  const prevOpen = useRef(open);
+  useEffect(() => {
+    if (
+      prevOpen.current === true &&
+      open === false &&
+      !document.activeElement?.matches("textarea,input,[contenteditable=true]")
+    ) {
+      anchorRef.current && anchorRef.current.focus();
+    }
+    prevOpen.current = open;
+  }, [open]);
+
+  return (
+    <React.Fragment>
+      <Button
+        disabled={disabled}
+        ref={anchorRef}
+        type="button"
+        aria-controls={open ? menuListId : undefined}
+        aria-haspopup="true"
+        variant="contained"
+        color="secondary"
+        startIcon={icon}
+        onClick={handleToggle}
+      >
+        {children}
+      </Button>
+      <Popper
+        className="action-popover"
+        open={open}
+        anchorEl={anchorRef.current}
+        role={undefined}
+        transition
+        disablePortal
+      >
+        {({ TransitionProps, placement }) => (
+          <Grow
+            {...TransitionProps}
+            style={{
+              transformOrigin: placement === "bottom" ? "center top" : "center bottom",
+            }}
+          >
+            <Paper
+              sx={{
+                background: "#13202e",
+                border: "1px solid rgba(224, 179, 84, 0.28)",
+                boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
+              }}
+            >
+              <ClickAwayListener onClickAway={handleClose()}>
+                <MenuList autoFocusItem={open} id={menuListId} onKeyDown={handleListKeyDown}>
+                  {items.map((item) => (
+                    <MenuItem
+                      key={item.label}
+                      onClick={() => {
+                        item.onClick();
+                        setOpen(false);
+                      }}
+                      disabled={item.disabled}
+                    >
+                      {item.label}
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              </ClickAwayListener>
+            </Paper>
+          </Grow>
+        )}
+      </Popper>
+    </React.Fragment>
+  );
+}

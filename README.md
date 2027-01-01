@@ -1,18 +1,20 @@
-# Catan Studio v2.1.1 · 卡坦岛工作台
+# Catan Studio v2.3.0 · 卡坦岛工作台
 
-**[下载 Windows x64 单文件版 CatanStudio.exe](https://github.com/ConsuloEnoch/catan-studio/releases/download/v2.1.1/CatanStudio.exe)** · [版本说明与校验](https://github.com/ConsuloEnoch/catan-studio/releases/tag/v2.1.1)
+**[下载 Windows x64 单文件版](https://github.com/ConsuloEnoch/catan-studio/releases/download/v2.3.0/CatanStudio.exe)** · [下载航海美术素材包](https://github.com/ConsuloEnoch/catan-studio/releases/download/v2.3.0/CatanStudio-Art-2.3.0.zip) · [版本说明与 SHA-256](https://github.com/ConsuloEnoch/catan-studio/releases/tag/v2.3.0)
 
-双击 EXE 后会自动打开系统默认浏览器。保留启动窗口，从大厅顶部切换「经典版」和「航海版」。朋友可直接用手机或电脑浏览器加入，无需安装 Python 或 Node.js。
+双击 `CatanStudio.exe` 后保留启动窗口，浏览器会自动打开大厅。顶部可以切换经典版和航海版，两种玩法均支持三人局与四人局。朋友用手机或电脑浏览器打开房主给的链接即可加入。
 
-- 经典版保留标准、迷你和锦标赛地图，以及 AI、教练和赛后复盘。
-- 航海版提供 9 个独立剧本和 3 档海图规模。四人桌支持单机或 2 至 4 名真人联机，开局时空位自动补 AI。
-- 在「仅本机」中选择局域网或临时远程入口，在房间内分享邀请链接。默认不开启公网。
-- 2.1.1 优化了手机单指拖动、双指缩放及多人同步。抬起一根手指可以接着拖，转屏时保留缩放倍率。
-- 2.1.0 用户退出旧启动器并换用新版 EXE 即可。更早的独立存档可通过「存档 → 导入旧存档」选择性复制。
+![海盗要塞大图。四座外岛有独立地貌，堡垒旁用阵营色显示耐久。](unified/docs/2.3.0/海盗要塞大图.png)
 
-[合并版使用与构建](unified/README.md) · [手机触控验收](unified/docs/验收记录.md) · [航海剧本](sea/docs/航海版操作指南.md) · [航海胜率模型](sea/docs/航海版模型.md) · [经典版手册](README_STUDIO.md)
+## v2.3.0 更新
 
-![合并版的航海大厅与版本切换](unified/docs/航海入口.png)
+- **航海美术**　九个剧本有了独立插画。海面、船只、中立岛和探索地块随穆夏、未来主义、极简主题变化。点「玩法 → 海图图例」可以查港口、织村、巡航线与要塞标记。
+- **通用牌桌**　沿用经典版手牌、棋子、聊天和动作音效，采用航海版建造与交易方式。出发展卡、移动强盗与海盗会给出动画反馈。
+- **回合和聊天**　每步思考默认 90 秒，可调到 30、60、120 秒或不限时。换回合时保留输入框、草稿和选区。聊天提示音可以单独关闭。
+- **玩法与估值**　航海版保留 9 个剧本和 3 种海图规模。四人桌使用各自地图适配的模型，三人航海局按公开胜利点占比显示参考值。经典版保留教练、复盘和旧版地图。
+- **升级**　退出旧启动器再运行新版即可继续原有通用版对局。更早的独立存档可通过「存档 → 导入旧存档」选择性复制。
+
+[通用版说明与构建](unified/README.md) · [实机演示](unified/docs/2.3.0/航海美术演示.mp4) · [新旧画面对照与验收](unified/docs/航海美术验收.md) · [美术素材说明](unified/artwork/README.md) · [经典版手册](README_STUDIO.md)
 
 ## 经典版源码与历史说明
 

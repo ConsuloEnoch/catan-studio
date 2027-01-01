@@ -1,4 +1,6 @@
 /build/
+/artwork/individual/
+/node_modules/
 /release/
 __pycache__/
 .ruff_cache/

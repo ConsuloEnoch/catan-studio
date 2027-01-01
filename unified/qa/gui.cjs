@@ -25,7 +25,9 @@ async function shot(name, width = 1440, height = 900) {
       document.querySelector("#studio-pane .u-body")?.clientWidth,
   }));
   assert.ok(
-    dim.over <= 1 && dim.tabs.every(([a, z]) => a >= 0 && z <= width + 1) && (!dim.open || dim.body <= 1),
+    dim.over <= 1 &&
+      dim.tabs.every(([a, z]) => a >= 0 && z <= width + 1) &&
+      (!dim.open || dim.body <= 1),
     name + " " + JSON.stringify(dim),
   );
 }
@@ -100,7 +102,7 @@ async function run() {
   await click("studio-nav [data-studio-library]");
   await wait("#game-list .u-row");
   await modal("filter");
-  await click('#game-list .u-row:has-text("海上奇观") [data-u=play]');
+  await click('#game-list .u-row:has-text("海上奇观"):has-text("可复盘") [data-u=play]');
   await wait(".result");
   await shot("import-result");
   await click(".result [data-do=review]");
@@ -115,7 +117,9 @@ async function run() {
   await shot("import-classic-game");
   assert.ok((await p.locator(".game-screen").count()) > 0);
   assert.deepEqual(errors, []);
-  console.log("PASS responsive lobbies, network dialog, save selection, both engines and historical replay");
+  console.log(
+    "PASS responsive lobbies, network dialog, save selection, both engines and historical replay",
+  );
 }
 run()
   .catch(async (e) => {

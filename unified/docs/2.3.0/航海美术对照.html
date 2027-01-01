@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>航海美术对照 · 卡坦岛工作台</title>
+    <style>
+      :root {
+        --gold: #f4c675;
+        --ink: #f4eedf;
+        --muted: #a8c3ce;
+        --line: #294351;
+        --paper: #071620;
+        color: var(--ink);
+        background: var(--paper);
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      button,
+      a,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      a {
+        text-decoration-thickness: 1px;
+        text-underline-offset: 4px;
+      }
+      button {
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #91f2ec;
+        outline-offset: 3px;
+      }
+      main {
+        margin: auto;
+        width: min(1452px, 95%, max(982px, calc((100dvh - 230px) * 1.65 + 226px)));
+        padding: 0 0 20px;
+      }
+      header,
+      .identity,
+      .bar,
+      .tools,
+      .themes,
+      .modes,
+      .info,
+      .ref,
+      .chapter,
+      .chapter-name {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 68px;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 16px;
+      }
+      .identity {
+        gap: 14px;
+      }
+      .logo {
+        width: 44px;
+        color: var(--gold);
+        flex: none;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, "Songti SC", "STSong", "SimSun", serif;
+        font-weight: 700;
+      }
+      h1 {
+        font-size: clamp(21px, 2vw, 30px);
+        letter-spacing: 0.055em;
+      }
+      .credit {
+        font-size: 13px;
+        color: var(--muted);
+        border-left: 1px solid var(--line);
+        padding-left: 15px;
+      }
+      .releases {
+        font-size: 15px;
+        color: #b0cbd4;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.06em;
+      }
+      .releases b {
+        color: var(--gold);
+        font-weight: 500;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 200px minmax(0, 1fr);
+        gap: 26px;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        border-right: 1px solid var(--line);
+        padding-right: 16px;
+      }
+      nav {
+        display: grid;
+        gap: 4px;
+        flex: 1;
+      }
+      .chapter {
+        gap: 13px;
+        min-height: 46px;
+        border: 1px solid transparent;
+        padding: 5px 7px;
+        color: #c8dae0;
+        border-radius: 6px;
+        text-align: left;
+      }
+      .chapter:hover,
+      .themes button:hover,
+      .modes button:hover {
+        background: #193441;
+        color: #fff;
+      }
+      .chapter[aria-pressed="true"] {
+        background: #233b42;
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .chapter .print {
+        width: clamp(52px, 7.8vh, 76px);
+        aspect-ratio: 1.5;
+        flex: none;
+        background-image: url(boards/titles.webp);
+        background-size: 300% 300%;
+        border-radius: 3px;
+      }
+      .chapter-name {
+        font-size: 14px;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .ref {
+        justify-content: space-evenly;
+        border-top: 1px solid var(--line);
+        padding-top: 13px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .bar {
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin: 0 0 14px;
+      }
+      h2 {
+        font-size: clamp(23px, 2vw, 29px);
+      }
+      .tools {
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .themes,
+      .modes {
+        font-size: 14px;
+      }
+      .themes {
+        gap: 3px;
+      }
+      .themes button,
+      .modes button {
+        min-height: 37px;
+        padding: 7px 15px;
+        border-radius: 4px;
+        color: #c6dce3;
+      }
+      .themes [aria-pressed="true"] {
+        color: var(--gold);
+        box-shadow: inset 0 -2px var(--gold);
+        border-radius: 3px 3px 0 0;
+      }
+      .modes {
+        padding: 3px;
+        border: 1px solid #36515f;
+        border-radius: 6px;
+      }
+      .modes [aria-pressed="true"] {
+        background: var(--gold);
+        color: #10202a;
+        font-weight: 700;
+      }
+      figure {
+        background: #071c29;
+        position: relative;
+        isolation: isolate;
+        aspect-ratio: 1202/728;
+        border-radius: 8px;
+        overflow: hidden;
+        outline: 1px solid var(--line);
+        --cut: 36%;
+        user-select: none;
+        touch-action: pan-y pinch-zoom;
+      }
+      figure img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #old {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      figure:focus-within {
+        outline: 2px solid #98dcd5;
+        outline-offset: 3px;
+      }
+      #range {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+        appearance: none;
+      }
+      .seam {
+        pointer-events: none;
+        position: absolute;
+        top: 0;
+        left: var(--cut);
+        height: 100%;
+        width: 2px;
+        background: #fff2d2;
+        transform: translateX(-50%);
+        box-shadow: 0 0 5px #071620;
+      }
+      .seam svg {
+        width: 36px;
+        height: 36px;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        filter: drop-shadow(0 2px 3px #061625a3);
+      }
+      .tag {
+        position: absolute;
+        pointer-events: none;
+        background: #071620e6;
+        border: 1px solid #c4d5de66;
+        top: 12px;
+        padding: 5px 10px;
+        color: #f2faf9;
+        border-radius: 4px;
+        font-size: 12px;
+        letter-spacing: 0.05em;
+      }
+      #left {
+        left: 14px;
+      }
+      #right {
+        right: 14px;
+        color: var(--gold);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .info {
+        justify-content: space-between;
+        gap: 15px;
+        margin-top: 14px;
+        line-height: 1.7;
+        font-size: 14px;
+        color: #cadde0;
+      }
+      #png {
+        white-space: nowrap;
+        color: var(--gold);
+      }
+      #status {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #071620cf;
+        pointer-events: none;
+      }
+      .hint {
+        font-size: 12px;
+        color: #9ebbc8;
+        margin-top: 5px;
+        line-height: 1.6;
+      }
+      @media (max-width: 1125px) {
+        main {
+          width: 96%;
+        }
+        header {
+          height: 68px;
+          margin-bottom: 14px;
+        }
+        .columns {
+          grid-template-columns: 164px minmax(0, 1fr);
+          gap: 16px;
+        }
+        aside {
+          padding-right: 10px;
+        }
+        .chapter {
+          gap: 9px;
+          padding: 4px;
+        }
+        .chapter-name {
+          font-size: 13px;
+        }
+        .chapter .print {
+          width: 52px;
+        }
+        .ref {
+          font-size: 12px;
+        }
+        .tools {
+          gap: 8px;
+        }
+        .themes button,
+        .modes button {
+          padding: 6px 11px;
+        }
+      }
+      @media (max-width: 860px) {
+        main {
+          width: 94%;
+          max-width: 720px;
+        }
+        .credit {
+          display: none;
+        }
+        .columns {
+          display: flex;
+          flex-direction: column-reverse;
+          gap: 20px;
+        }
+        aside {
+          border: none;
+          padding: 0;
+        }
+        nav {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 5px;
+        }
+        .chapter .print {
+          width: 37%;
+          max-width: 68px;
+        }
+        .chapter {
+          gap: 7px;
+        }
+        .ref {
+          justify-content: center;
+          gap: 26px;
+          padding: 14px 0;
+        }
+        .info {
+          margin-top: 10px;
+          font-size: 13px;
+        }
+        .tag {
+          top: 7px;
+          font-size: 10px;
+          padding: 3px 5px;
+        }
+        #left {
+          left: 7px;
+        }
+        #right {
+          right: 7px;
+        }
+        .seam svg {
+          width: 29px;
+          height: 29px;
+        }
+      }
+      @media (max-width: 670px) {
+        .identity {
+          gap: 8px;
+        }
+        header {
+          height: 59px;
+        }
+        .logo {
+          width: 32px;
+        }
+        .releases {
+          font-size: 12px;
+          letter-spacing: 0;
+        }
+        .bar {
+          display: grid;
+          grid-template-columns: auto 1fr;
+          row-gap: 6px;
+          margin-bottom: 11px;
+        }
+        h2 {
+          font-size: 21px;
+        }
+        .tools {
+          display: contents;
+        }
+        .themes {
+          justify-self: end;
+          font-size: 13px;
+        }
+        .themes button {
+          padding: 4px 8px;
+        }
+        .modes {
+          grid-column: 1/-1;
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+          font-size: 13px;
+        }
+        .modes button {
+          min-height: 35px;
+        }
+        .chapter {
+          flex-direction: column;
+          align-items: stretch;
+          padding: 4px 4px 7px;
+          gap: 6px;
+        }
+        .chapter .print {
+          width: 100%;
+          max-width: none;
+        }
+        .chapter-name {
+          display: block;
+          text-align: center;
+          font-size: 13px;
+        }
+        .info {
+          gap: 9px;
+          align-items: flex-start;
+        }
+        .hint {
+          font-size: 12px;
+        }
+        .columns {
+          gap: 13px;
+        }
+      }
+      @media (max-width: 370px) {
+        .releases {
+          font-size: 11px;
+        }
+        h1 {
+          font-size: 18px;
+        }
+        .themes button {
+          padding: 5px;
+        }
+        .hint {
+          font-size: 11px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="identity">
+          <svg class="logo" viewBox="0 0 48 48" stroke="currentColor" fill="none" aria-hidden="true">
+            <circle cx="24" cy="24" r="19.4" />
+            <circle cx="24" cy="24" r="16.8" stroke-dasharray="1 3.4" />
+            <path d="M10 10 24 21 38 10 27 24 38 38 24 27 10 38 21 24Z" opacity=".7" />
+            <path d="M24 1 29 19 47 24 29 29 24 47 19 29 1 24 19 19Z" fill="#071620" />
+            <path
+              d="M24 1V24L19 19ZM47 24H24L29 19ZM24 47V24L29 29ZM1 24H24L19 29Z"
+              fill="currentColor"
+              stroke="none"
+            />
+            <circle cx="24" cy="24" r="3" fill="#071620" />
+          </svg>
+          <h1>航海美术对照</h1>
+          <span class="credit">卡坦岛工作台</span>
+        </div>
+        <div class="releases">2.2.0　→　<b>2.3.0</b></div>
+      </header>
+      <div class="columns">
+        <aside>
+          <nav id="chapters" aria-label="选择剧本"></nav>
+          <div class="ref">
+            <a href="../../artwork/航海素材图鉴.html" target="_blank">图鉴</a>
+            <a href="boards/picker-after.png" target="_blank">剧本插画</a
+            ><a href="boards/wonders-after.png" target="_blank">奇观工程</a>
+          </div>
+        </aside>
+        <section aria-labelledby="title">
+          <div class="bar">
+            <h2 id="title">海盗要塞</h2>
+            <div class="tools">
+              <div class="themes" role="group" aria-label="主题">
+                <button data-skin="mucha">穆夏</button>
+                <button data-skin="futurism">未来主义</button>
+                <button data-skin="minimal">极简</button>
+              </div>
+              <div class="modes" role="group" aria-label="对照方式">
+                <button data-value="100">旧版</button><button data-value="50">拖动对照</button
+                ><button data-value="0">新版</button>
+              </div>
+            </div>
+          </div>
+          <figure id="viewer">
+            <img id="now" src="boards/piri-mucha-after.png" alt="新版海图" /><img
+              id="old"
+              src="boards/piri-mucha-before.png"
+              alt="旧版海图"
+            />
+            <div class="seam" id="line">
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle cx="18" cy="18" r="17" fill="#092232" stroke="#ffe5b0" stroke-width="2" />
+                <path
+                  d="m13 13-5 5 5 5m10-10 5 5-5 5"
+                  stroke="#ffe5b0"
+                  stroke-width="2.4"
+                  stroke-linejoin="round"
+                  fill="none"
+                />
+              </svg>
+            </div>
+            <div id="left" class="tag">旧版 2.2.0</div>
+            <div id="right" class="tag">新版 2.3.0</div>
+            <input
+              id="range"
+              type="range"
+              min="0"
+              max="100"
+              value="36"
+              step="1"
+              aria-label="左侧旧版所占比例"
+              aria-describedby="hint"
+            />
+            <p id="status" role="status" hidden></p>
+          </figure>
+          <div class="info">
+            <p id="note" aria-live="polite"></p>
+            <a id="png" target="_blank" rel="noopener">查看原图 ↗</a>
+          </div>
+          <p class="hint" id="hint">同一局存档。拖动竖线或按左右方向键对照，双击居中。</p>
+        </section>
+      </div>
+    </main>
+    <script>
+      "use strict";
+      const chapters = [
+        ["nsho", "海岬远航", "金矿有独立的矿脉和金块标记。专港显示货物，通用港显示船锚。"],
+        ["4isl", "四岛航线", "浅滩和浪花勾出四座岛的轮廓，船只会避开航线两端的建筑。"],
+        ["fog", "雾海寻踪", "两岸间的迷雾连成一片。揭开一格时，周围的雾纹留在原处。"],
+        ["ttd", "穿越沙脊", "一道连续的沙丘隔开两岸，棕榈和「东」标出首次建村有奖励的绿洲。"],
+        ["ftri", "遗珠部落", "从棕榈林到沙滩和瀑布，岛边的图案说明礼物种类，小圆牌标出编号。"],
+        ["clvi", "织湾商路", "织村的深底数字是村号，浅底数字是产布骰点。沿河谷和石桥可辨认两岸。"],
+        ["piri", "海盗要塞", "黑帆沿虚线巡航。每座外岛都有独特的海崖，堡垒下的亮格表示剩余耐久。"],
+        ["wond", "海上奇观", "沿两座栈桥找到港口的可建村位置。点「奇观工程」查看五座新建筑的插画。"],
+        ["new", "自由新世界", "海岸、浅滩和栈桥随海图生成。新旧两张海图使用同一组岛屿和港口。"],
+      ];
+      const $ = (id) => document.getElementById(id);
+      const titles = { mucha: "穆夏", minimal: "极简", futurism: "未来主义" };
+      const view = $("viewer"),
+        range = $("range"),
+        modes = [...document.querySelectorAll("[data-value]")];
+      let index = 6,
+        skin = "mucha",
+        request = 0,
+        loaded = {};
+      const options = chapters.map(([, title], i) => {
+        const button = document.createElement("button");
+        button.className = "chapter";
+        const print = document.createElement("span");
+        print.className = "print";
+        print.setAttribute("aria-hidden", "true");
+        print.style.backgroundPosition = (i % 3) * 50 + "% " + Math.floor(i / 3) * 50 + "%";
+        const name = document.createElement("span");
+        name.className = "chapter-name";
+        name.textContent = title;
+        button.append(print, name);
+        button.onclick = () => {
+          index = i;
+          load();
+        };
+        $("chapters").append(button);
+        return button;
+      });
+      const skins = [...document.querySelectorAll("[data-skin]")];
+      for (const b of skins)
+        b.onclick = () => {
+          skin = b.dataset.skin;
+          load();
+        };
+      for (const b of modes) b.onclick = () => set(b.dataset.value);
+      function set(v) {
+        range.value = v;
+        const cut = Number(range.value);
+        range.setAttribute("aria-valuetext", "旧版 " + cut + "%，新版 " + (100 - cut) + "%");
+        view.style.setProperty("--cut", cut + "%");
+        $("line").hidden = cut === 100 || cut === 0;
+        $("left").hidden = cut * view.clientWidth < 9500;
+        $("right").hidden = (100 - cut) * view.clientWidth < 9500;
+        const chosen = cut === 0 || cut === 100 ? cut : 50;
+        modes.forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.value) === chosen));
+        if (loaded.after) {
+          $("png").href = cut === 100 ? loaded.before : loaded.after;
+          $("png").textContent = cut === 100 ? "旧版原图 ↗" : "新版原图 ↗";
+        }
+      }
+      range.oninput = () => set(range.value);
+      range.ondblclick = () => set(50);
+      window.addEventListener("resize", () => set(range.value));
+      async function load() {
+        const token = ++request;
+        const [slug, title, note] = chapters[index];
+        const prefix = "boards/" + slug + "-" + skin + "-";
+        const before = prefix + "before.png",
+          after = prefix + "after.png";
+        options.forEach((b, i) => b.setAttribute("aria-pressed", i === index));
+        skins.forEach((b) => b.setAttribute("aria-pressed", b.dataset.skin === skin));
+        $("title").textContent = title;
+        $("note").textContent = note;
+        $("png").hidden = true;
+        view.setAttribute("aria-busy", "true");
+        const status = $("status");
+        status.hidden = true;
+        const wait = setTimeout(() => {
+          if (token === request) {
+            status.textContent = "正在加载海图…";
+            status.hidden = false;
+          }
+        }, 190);
+        try {
+          const pair = await Promise.all(
+            [before, after].map(async (src) => {
+              const img = new Image();
+              img.src = src;
+              await img.decode();
+              return img;
+            }),
+          );
+          if (token !== request) return;
+          const label = title + " · " + titles[skin];
+          for (const [i, id] of ["old", "now"].entries()) {
+            const img = pair[i];
+            img.id = id;
+            img.alt = label + (i === 0 ? "，2.2.0 版" : "，2.3.0 版");
+            $(id).replaceWith(img);
+          }
+          loaded = { before, after };
+          $("png").hidden = false;
+          status.hidden = true;
+          set(range.value);
+          document.title = label + " · 航海美术对照";
+        } catch {
+          if (token !== request) return;
+          status.textContent = "请将 boards 图片目录和本页放在同一个文件夹中。";
+          status.hidden = false;
+        } finally {
+          clearTimeout(wait);
+          if (token === request) view.setAttribute("aria-busy", "false");
+        }
+      }
+      set(36);
+      load();
+    </script>
+  </body>
+</html>

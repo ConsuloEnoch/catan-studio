@@ -1,0 +1,336 @@
+{
+  "log": [
+    {
+      "mode": "expand",
+      "w": 1440,
+      "h": 900,
+      "base": {
+        "w": 931,
+        "h": 581,
+        "scale": 0.7311,
+        "overflow": [],
+        "inner": 900,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1416,
+        "h": 660,
+        "scale": 0.92,
+        "overflow": [],
+        "inner": 900,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 1920,
+      "h": 1080,
+      "base": {
+        "w": 1320,
+        "h": 755,
+        "scale": 1.0363,
+        "overflow": [],
+        "inner": 1080,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1896,
+        "h": 839,
+        "scale": 1.1693,
+        "overflow": [],
+        "inner": 1080,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 1280,
+      "h": 720,
+      "base": {
+        "w": 834,
+        "h": 452,
+        "scale": 0.6297,
+        "overflow": [],
+        "inner": 720,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1264,
+        "h": 502,
+        "scale": 0.6991,
+        "overflow": [],
+        "inner": 720,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 1121,
+      "h": 660,
+      "base": {
+        "w": 687,
+        "h": 395,
+        "scale": 0.5393,
+        "overflow": [],
+        "inner": 660,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1105,
+        "h": 448,
+        "scale": 0.6235,
+        "overflow": [],
+        "inner": 660,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 1024,
+      "h": 720,
+      "base": {
+        "w": 806,
+        "h": 411,
+        "scale": 0.5726,
+        "overflow": [],
+        "inner": 720,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1008,
+        "h": 411,
+        "scale": 0.5726,
+        "overflow": [],
+        "inner": 720,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 800,
+      "h": 900,
+      "base": {
+        "w": 790,
+        "h": 555,
+        "scale": 0.6202,
+        "overflow": [],
+        "inner": 900,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 790,
+        "h": 605,
+        "scale": 0.6202,
+        "overflow": [],
+        "inner": 900,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 390,
+      "h": 844,
+      "base": {
+        "w": 380,
+        "h": 515,
+        "scale": 0.4181,
+        "overflow": [],
+        "inner": 844,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 380,
+        "h": 559,
+        "scale": 0.4532,
+        "overflow": [],
+        "inner": 844,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 844,
+      "h": 390,
+      "base": {
+        "w": 591,
+        "h": 237,
+        "scale": 0.3306,
+        "overflow": [],
+        "inner": 390,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 730,
+        "h": 237,
+        "scale": 0.3306,
+        "overflow": [],
+        "inner": 390,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "expand",
+      "w": 320,
+      "h": 680,
+      "base": {
+        "w": 310,
+        "h": 357,
+        "scale": 0.2894,
+        "overflow": [],
+        "inner": 680,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 310,
+        "h": 400,
+        "scale": 0.3245,
+        "overflow": [],
+        "inner": 680,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "w": 1440,
+      "h": 900,
+      "base": {
+        "w": 931,
+        "h": 589,
+        "scale": 0.6561,
+        "overflow": [],
+        "inner": 900,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1416,
+        "h": 608,
+        "scale": 0.847,
+        "overflow": [],
+        "inner": 900,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "w": 1280,
+      "h": 720,
+      "base": {
+        "w": 834,
+        "h": 419,
+        "scale": 0.5837,
+        "overflow": [],
+        "inner": 720,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1264,
+        "h": 422,
+        "scale": 0.5879,
+        "overflow": [],
+        "inner": 720,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "w": 1121,
+      "h": 660,
+      "base": {
+        "w": 687,
+        "h": 359,
+        "scale": 0.484,
+        "overflow": [],
+        "inner": 660,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 1105,
+        "h": 362,
+        "scale": 0.5043,
+        "overflow": [],
+        "inner": 660,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "w": 390,
+      "h": 844,
+      "base": {
+        "w": 380,
+        "h": 539,
+        "scale": 0.3923,
+        "overflow": [],
+        "inner": 844,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 380,
+        "h": 582,
+        "scale": 0.4238,
+        "overflow": [],
+        "inner": 844,
+        "hidden": true,
+        "cut": 0
+      }
+    },
+    {
+      "mode": "replay",
+      "w": 844,
+      "h": 390,
+      "base": {
+        "w": 591,
+        "h": 208,
+        "scale": 0.2902,
+        "overflow": [],
+        "inner": 390,
+        "hidden": false,
+        "cut": 0
+      },
+      "big": {
+        "w": 730,
+        "h": 208,
+        "scale": 0.2902,
+        "overflow": [],
+        "inner": 390,
+        "hidden": true,
+        "cut": 0
+      }
+    }
+  ],
+  "chat": {
+    "w": 944,
+    "h": 513,
+    "scale": 0.7152,
+    "overflow": [],
+    "inner": 720,
+    "hidden": true,
+    "cut": 0
+  },
+  "problems": []
+}

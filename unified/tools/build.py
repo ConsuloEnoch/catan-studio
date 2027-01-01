@@ -19,7 +19,7 @@ APP = WORK / "app"
 SITE = Path("Lib/site-packages")
 PY = APP / "py"
 MODEL = BASE / "models/gnn-s.npz"
-VERSION = "2.1.1"
+VERSION = "2.3.0"
 
 
 def digest(path: Path) -> str:
@@ -189,6 +189,10 @@ def prepare() -> None:
 
 
 def application() -> None:
+    # Game changes are part of this project. Stage after the verified upstreams
+    # so an incremental build and a clean build run the same code.
+    for package in ("catan_coach", "voyage"):
+        collect(BASE / "rules" / package, APP / package, {".py"})
     collect(BASE / "host", APP / "host", {".py"})
     collect(
         BASE / "shared", APP / "shared", {".js", ".css", ".svg", ".ico", ".html", ".webp", ".txt"}
@@ -248,6 +252,10 @@ def licenses() -> None:
             "sea/THIRD_PARTY.md",
             "unified/README.md",
             "unified/NOTICE.md",
+            "unified/pyproject.toml",
+            "unified/artwork/README.md",
+            "unified/artwork/prompts.json",
+            "unified/artwork/航海素材图鉴.html",
         ):
             source(CLASSIC / filename)
         if MODEL.is_file():
@@ -260,8 +268,10 @@ def licenses() -> None:
             "unified/host": {".py"},
             "unified/shared": {".html", ".css", ".svg", ".js"},
             "unified/launcher": {".cs", ".manifest"},
-            "unified/tools": {".py", ".cs", ".mjs", ".tsx", ".js", ".css"},
-            "unified/qa": {".py", ".cs", ".cjs"},
+            "unified/tools": {".py", ".cs", ".mjs", ".cjs", ".tsx", ".js", ".css"},
+            "unified/qa": {".py", ".cs", ".cjs", ".mjs"},
+            "unified/client": {".css", ".scss", ".tsx", ".ts", ".js", ".html", ".webp"},
+            "unified/rules": {".py"},
         }
         for directory, extensions in sources.items():
             for file in sorted((CLASSIC / directory).rglob("*")):
@@ -282,9 +292,28 @@ def inventory() -> dict[str, Path]:
         web.add(row["file"])
         web.update(row.get("css", []))
         web.update(row.get("assets", []))
+    # The older maritime distribution includes a second copy of the
+    # original twelve atlases. Drop it only after a byte-for-byte check.
+    aliases = {}
+    for skin in ("mucha", "futurism", "minimal"):
+        for sheet in ("cards", "pieces", "terrain", "sea"):
+            asset = f"art/{skin}/{sheet}.webp"
+            linked = manifest["src/assets/" + asset]["file"]
+            counterpart = APP / "classic/web" / linked
+            if not linked.startswith("assets/") or digest(counterpart) != digest(
+                APP / "voyage/static" / asset
+            ):
+                raise ValueError("Original theme assets differ: " + asset)
+            aliases[asset] = linked
+    (APP / "host/shared-art.json").write_text(json.dumps(aliases, sort_keys=True), encoding="utf8")
     for f in APP.rglob("*"):
         rel = f.relative_to(APP)
         if not f.is_file() or f.is_symlink() or not f.resolve().is_relative_to(APP):
+            continue
+        if (
+            rel.parts[:2] == ("voyage", "static")
+            and rel.relative_to("voyage/static").as_posix() in aliases
+        ):
             continue
         if any(k.startswith(".") for k in rel.parts):
             continue
@@ -384,7 +413,13 @@ def bundle(*, candidate: bool = False) -> None:
         "py/python.exe",
         "py/python311.dll",
         "host/main.py",
+        "host/chat.py",
+        "host/thinking.py",
+        "host/shared-art.json",
         "classic/web/index.html",
+        "voyage/static/app.js",
+        "catan_coach/engine/rooms.py",
+        "voyage/rooms.py",
         "voyage/static/index.html",
         "voyage/static/viewport.js",
         "voyage/static/camera.js",
@@ -394,8 +429,37 @@ def bundle(*, candidate: bool = False) -> None:
         "model/sea.txt",
         "model/voyage.txt",
     }
+    naval = Path("voyage/static/art/naval-23")
+    for asset in (
+        "cargo.webp",
+        "scenarios.webp",
+        *(
+            f"{skin}/{part}.webp"
+            for skin in ("mucha", "minimal", "futurism")
+            for part in ("fleet", "waters", "exploration", "outposts")
+        ),
+    ):
+        source = BASE / "client/sea/art/naval-23" / asset
+        rel = (naval / asset).as_posix()
+        if rel not in files or digest(source) != digest(files[rel]):
+            raise ValueError(f"Missing or stale maritime art: {asset}")
+    required.update({"voyage/static/nautical.js", "voyage/static/marine.css"})
     if required - files.keys():
         raise ValueError("missing files " + str(required - files.keys()))
+    # A client rebuilt before an upstream prepare() may otherwise leave the
+    # unlinked standalone scripts in a package with the right filenames.
+    manifest = json.loads((APP / "classic/web/.vite/manifest.json").read_bytes())
+    entry = next(
+        item for item in manifest.values() if item.get("name") == "voyage" and item.get("isEntry")
+    )
+    if "classic/web/" + entry["file"] not in files or ("/" + entry["file"]) not in files[
+        "voyage/static/app.js"
+    ].read_text(encoding="utf-8"):
+        raise ValueError("Rebuild the shared table clients before bundling")
+    for src in (BASE / "rules").rglob("*.py"):
+        key = src.relative_to(BASE / "rules").as_posix()
+        if key not in files or digest(src) != digest(files[key]):
+            raise ValueError(f"Unstaged rule adapter: {key}")
     with (
         zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z,
         inventory_path.open("w", encoding="utf-8", newline="\n") as listfile,

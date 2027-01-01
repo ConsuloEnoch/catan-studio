@@ -16,8 +16,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("卡坦岛工作台")]
 [assembly: AssemblyProduct("Catan Studio")]
 [assembly: AssemblyDescription("经典版与航海版 · 本机对战与好友联机")]
-[assembly: AssemblyVersion("2.1.1.0")]
-[assembly: AssemblyFileVersion("2.1.1.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyFileVersion("2.3.0.0")]
 
 namespace Studio {
     internal sealed class Options {
@@ -265,7 +265,7 @@ namespace Studio {
             AddLabel(new Label(), "卡坦岛工作台",79,18,213,31,14,ForeColor,true);
             AddLabel(new Label(), "经典版   /   航海版",80,50,250,23,9,gold,false);
             var version=new Label();
-            AddLabel(version,"v2.1.1",373,26,90,29,9,dim,false);
+            AddLabel(version,"v2.3.0",373,26,90,29,9,dim,false);
             version.TextAlign=ContentAlignment.MiddleRight;
             Controls.Add(new Panel{BackColor=Color.FromArgb(40,62,75),Bounds=new Rectangle(26,86,438,1)});
             AddLabel(note,"正在检查游戏文件…",26,98,444,25,10,ForeColor,true);

@@ -19,43 +19,7 @@ async function test(engine, sea) {
   });
   const p = await ctx.newPage();
   active = p;
-  // This Windows WebKit build proxies even localhost. Keep the QA requests
-  // inside the test process, and forward only to our disposable loopback app.
-  if (engine === "webkit")
-    await ctx.route("**/*", async (route) => {
-      const req = route.request(),
-        url = new URL(req.url());
-      if (url.origin !== root) return route.abort();
-      const headers = await req.allHeaders();
-      const body = req.postDataBuffer();
-      delete headers["accept-encoding"];
-      delete headers["connection"];
-      try {
-        const reply = await new Promise((ok, bad) => {
-          const httpReq = require("node:http").request(
-            url,
-            { method: req.method(), headers, agent: false },
-            (res) => {
-              const chunks = [];
-              res.on("data", (part) => chunks.push(part));
-              res.on("error", bad);
-              res.on("end", () => {
-                const h = { ...res.headers };
-                delete h["transfer-encoding"];
-                delete h["connection"];
-                delete h["content-length"];
-                ok({ status: res.statusCode, headers: h, body: Buffer.concat(chunks) });
-              });
-            },
-          );
-          httpReq.on("error", bad);
-          httpReq.end(body || undefined);
-        });
-        await route.fulfill(reply);
-      } catch {
-        await route.abort().catch(() => {});
-      }
-    });
+  if (engine === "webkit") await require("./loopback.cjs")(ctx, root);
   p.setDefaultTimeout(12000);
   const label = engine + (sea ? "-sea" : "-classic");
   const problems = [];
@@ -75,7 +39,9 @@ async function test(engine, sea) {
   const view = sea ? ".play-map" : ".camera-view";
   const ctrl = sea ? ".map-tools" : ".mobile-camera";
   const scale = () =>
-    p.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector(".camera-plane")).transform).a);
+    p.evaluate(
+      () => new DOMMatrix(getComputedStyle(document.querySelector(".camera-plane")).transform).a,
+    );
   const tap = async (key) => {
     await p
       .locator(
@@ -188,9 +154,13 @@ async function test(engine, sea) {
   const result = { label, swipe, rotated, drag, restored, problems };
   console.log(JSON.stringify(result));
   if (strict) {
-    assert.ok(Math.abs(rotated - 2) < 0.015 && Math.abs(restored - 2) < 0.015, "rotation retained scale");
     assert.ok(
-      Math.abs(drag.after[1] - drag.before[1] + 24) < 2 && Math.abs(drag.after[2] - drag.before[2] - 16) < 2,
+      Math.abs(rotated - 2) < 0.015 && Math.abs(restored - 2) < 0.015,
+      "rotation retained scale",
+    );
+    assert.ok(
+      Math.abs(drag.after[1] - drag.before[1] + 24) < 2 &&
+        Math.abs(drag.after[2] - drag.before[2] - 16) < 2,
       "rotated pan",
     );
     assert.deepEqual(problems, []);
@@ -216,7 +186,8 @@ async function main() {
 main()
   .catch(async (e) => {
     console.error(e.stack.slice(0, 640));
-    if (active) await active.screenshot({ path: path.join(out, "issue.png"), scale: "css" }).catch(() => {});
+    if (active)
+      await active.screenshot({ path: path.join(out, "issue.png"), scale: "css" }).catch(() => {});
     process.exitCode = 1;
   })
   .finally(() => b?.close());

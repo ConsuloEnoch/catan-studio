@@ -1,0 +1,77 @@
+{
+  "home": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/cards.webp",
+        "bytes": 683608,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/pieces.webp",
+        "bytes": 422006,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/sea.webp",
+        "bytes": 86794,
+        "start": 350
+      }
+    ],
+    "bytes": 1946972
+  },
+  "picker": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/cards.webp",
+        "bytes": 683608,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/pieces.webp",
+        "bytes": 422006,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/sea.webp",
+        "bytes": 86794,
+        "start": 350
+      }
+    ],
+    "bytes": 1946972
+  },
+  "chart": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/cards.webp",
+        "bytes": 683608,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/pieces.webp",
+        "bytes": 422006,
+        "start": 336
+      },
+      {
+        "file": "/sea/assets/art/mucha/sea.webp",
+        "bytes": 86794,
+        "start": 350
+      }
+    ],
+    "bytes": 1946972
+  }
+}

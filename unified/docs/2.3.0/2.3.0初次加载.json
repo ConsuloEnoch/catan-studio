@@ -1,0 +1,117 @@
+{
+  "home": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/fleet.webp",
+        "bytes": 254486,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/cargo.webp",
+        "bytes": 250418,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/exploration.webp",
+        "bytes": 116148,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/waters.webp",
+        "bytes": 54088,
+        "start": 252
+      },
+      {
+        "file": "/sea/assets/art/naval-23/scenarios.webp",
+        "bytes": 556236,
+        "start": 253
+      }
+    ],
+    "bytes": 1985940
+  },
+  "picker": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/fleet.webp",
+        "bytes": 254486,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/cargo.webp",
+        "bytes": 250418,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/exploration.webp",
+        "bytes": 116148,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/waters.webp",
+        "bytes": 54088,
+        "start": 252
+      },
+      {
+        "file": "/sea/assets/art/naval-23/scenarios.webp",
+        "bytes": 556236,
+        "start": 253
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/outposts.webp",
+        "bytes": 516172,
+        "start": 1240
+      }
+    ],
+    "bytes": 2502112
+  },
+  "chart": {
+    "images": [
+      {
+        "file": "/sea/assets/art/mucha/terrain.webp",
+        "bytes": 754564,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/fleet.webp",
+        "bytes": 254486,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/cargo.webp",
+        "bytes": 250418,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/exploration.webp",
+        "bytes": 116148,
+        "start": 241
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/waters.webp",
+        "bytes": 54088,
+        "start": 252
+      },
+      {
+        "file": "/sea/assets/art/naval-23/scenarios.webp",
+        "bytes": 556236,
+        "start": 253
+      },
+      {
+        "file": "/sea/assets/art/naval-23/mucha/outposts.webp",
+        "bytes": 516172,
+        "start": 1240
+      }
+    ],
+    "bytes": 2502112
+  }
+}

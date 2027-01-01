@@ -234,7 +234,7 @@ def verify_sea(src: sqlite3.Connection, dst: sqlite3.Connection, row: sqlite3.Ro
         and room["mode"] in ("solo", "friends")
     )
     people = room["seats"]
-    check(len(people) == 4 and people[0]["kind"] == "human")
+    check(len(people) in (3, 4) and people[0]["kind"] == "human")
     check(
         all(
             not p
@@ -251,6 +251,8 @@ def verify_sea(src: sqlite3.Connection, dst: sqlite3.Connection, row: sqlite3.Ro
     for match in read(src, "matches", "WHERE room=?", (code,)):
         key = match["id"]
         check(GAME.fullmatch(key) and match["scene"] in SCENES)
+        count_seats = len(json.loads(match["roster"]))
+        check(count_seats == len(people))
         board = json.loads(match["board"])
         check_chart(board)
         check(board["scene"] == match["scene"])
@@ -265,7 +267,8 @@ def verify_sea(src: sqlite3.Connection, dst: sqlite3.Connection, row: sqlite3.Ro
             check(
                 last["seq"] == count
                 and last["scene"] == match["scene"]
-                and len(last["players"]) == 4
+                and len(last["players"]) == count_seats
+                and len(last["private"]) == count_seats
             )
             check(isinstance(json.loads(frame["event"]), dict))
             if frame["forecast"]:
@@ -273,7 +276,7 @@ def verify_sea(src: sqlite3.Connection, dst: sqlite3.Connection, row: sqlite3.Ro
                 check(
                     odds is None
                     or (
-                        len(odds) == 4
+                        len(odds) == count_seats
                         and all(isinstance(v, (float, int)) and 0 <= v <= 1 for v in odds)
                     )
                 )
@@ -344,7 +347,7 @@ def summarize(db: sqlite3.Connection, kind: str, registry: Any) -> list[dict]:
                     id=r["code"],
                     type="sea",
                     title=title,
-                    detail=f"{d['seats'][0]['name']} · {detail} · {step}",
+                    detail=f"{d['seats'][0]['name']} · {detail} · {len(d['seats'])} 人桌 · {step}",
                     guests=[
                         dict(id=str(i), name=p["name"])
                         for i, p in enumerate(d["seats"])
@@ -539,7 +542,9 @@ class Library:
                     check(seat in members, "这个座位没有玩家")
                     binding = members[seat]["digest"]
                 else:
-                    occupant = json.loads(row["data"])["seats"][int(seat)]
+                    seats = json.loads(row["data"])["seats"]
+                    check(int(seat) < len(seats), "该牌桌没有这个座位")
+                    occupant = seats[int(seat)]
                     check(occupant and occupant["kind"] == "human", "这个座位没有玩家")
                     binding = occupant["credential"]
             for old, item in list(self.tickets.items()):
@@ -595,6 +600,7 @@ class Library:
                 row = read(c, "rooms", "WHERE code=?", (code,)).fetchone()
                 check(row, "房间已不存在")
                 body = json.loads(row["data"])
+                check(0 <= int(seat) < len(body["seats"]), "该牌桌没有这个座位")
                 player = body["seats"][int(seat)]
                 check(player and player["kind"] == "human", "这个座位没有玩家")
                 check(
