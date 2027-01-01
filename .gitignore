@@ -16,7 +16,8 @@ out/
 *.png
 !docs/**/*.png
 !sea/docs/*.png
-!unified/docs/*.png
+!unified/docs/**/*.png
+!unified/artwork/source/*.png
 *.sqlite
 *.sqlite3
 *.sqlite-*

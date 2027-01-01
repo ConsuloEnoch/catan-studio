@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "raid",
+    "theme": "mucha",
+    "width": 1366,
+    "height": 768,
+    "zoom": 0,
+    "error": 0.00003411968959808029
+  },
+  {
+    "kind": "pirate",
+    "theme": "futurism",
+    "width": 1440,
+    "height": 900,
+    "zoom": 1,
+    "error": 0.0000457763671875
+  },
+  {
+    "kind": "raid",
+    "theme": "minimal",
+    "width": 390,
+    "height": 844,
+    "zoom": 1,
+    "error": 0.00003145679951185349
+  },
+  {
+    "kind": "pirate",
+    "theme": "mucha",
+    "width": 390,
+    "height": 844,
+    "zoom": 1,
+    "error": 0.000027508173183166424
+  },
+  {
+    "kind": "raid",
+    "theme": "mucha",
+    "width": 844,
+    "height": 390,
+    "zoom": 0,
+    "error": 0.000017059844799040144
+  },
+  {
+    "kind": "pirate",
+    "theme": "minimal",
+    "width": 1280,
+    "height": 780,
+    "zoom": 2,
+    "error": 0.00003411968959808029
+  }
+]

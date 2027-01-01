@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import re
 import secrets
@@ -25,7 +26,7 @@ from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from host.library import MAX_BYTES, Library
 from host.sharing import Sharing, refuse, serve, stop_server
 
-VERSION = "2.1.1"
+VERSION = "2.3.0"
 LOCAL = {"127.0.0.1", "::1"}
 CONTROL = APP / "shared"
 
@@ -53,6 +54,19 @@ class Studio:
         registry = self.classic.extensions["studio_models"]
         registry.installed()
         self.sea = create_voyage(sea, network="local")
+        # Keep the original static URLs so cached pages and guest links
+        # continue to work. Both game modes read the very same original bytes.
+        atlas_index = APP / "host" / "shared-art.json"
+        if atlas_index.is_file():
+            aliases = json.loads(atlas_index.read_bytes())
+            original = self.sea.view_functions["static_file"]
+
+            def art_file(asset: str):
+                if asset in aliases:
+                    return send_from_directory(classic_folder / "web", aliases[asset])
+                return original(asset)
+
+            self.sea.view_functions["static_file"] = art_file
         self.library = Library(classic, sea, registry, exe)
         self.admin = Flask("studio", static_folder=None)
         self.admin.config["MAX_CONTENT_LENGTH"] = MAX_BYTES

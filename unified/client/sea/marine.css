@@ -1,0 +1,930 @@
+/* Maritime print palette. Supplied only by the voyage entry point. */
+:root {
+  --shelf: #007d83;
+  --foam: #8be7d6;
+  --sand: #ffdf9e;
+  --coin-rim-light: #fff1b9;
+  --coin-rim: #d59343;
+  --coin-rim-dark: #6a3419;
+  --coin-top: #fffdf0;
+  --coin-bottom: #f9dfae;
+  --port-paper: #092531;
+  --port-ink: #fff4d0;
+  --sea-grid: #9dded540;
+}
+html[data-theme="futurism"] {
+  --shelf: #0078bf;
+  --foam: #6fe5ff;
+  --sand: #caf5ff;
+  --coin-rim-light: #bffaff;
+  --coin-rim: #469abe;
+  --coin-rim-dark: #083965;
+  --coin-top: #fff;
+  --coin-bottom: #dbf5ff;
+  --port-paper: #061d40;
+  --port-ink: #effcff;
+  --sea-grid: #69ccf948;
+}
+html[data-theme="minimal"] {
+  --shelf: #459bc5;
+  --foam: #edffff;
+  --sand: #fff8e5;
+  --coin-rim-light: #132b43;
+  --coin-rim: #132b43;
+  --coin-rim-dark: #132b43;
+  --coin-top: #fff9e9;
+  --coin-bottom: #fff9e9;
+  --port-paper: #fffcf3;
+  --port-ink: #11273e;
+  --sea-grid: #19496c60;
+}
+.ocean {
+  background-image: var(--chart-ocean);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+.play-map.ocean {
+  background-position: center;
+}
+.map-svg .watercell {
+  fill: #567f9407;
+  stroke: var(--sea-grid);
+  stroke-width: 1.35;
+}
+.map-svg .watercell.coastal {
+  fill: #4cded410;
+}
+.shoreline {
+  pointer-events: none;
+}
+.shoreline .shelf {
+  stroke: var(--shelf);
+  stroke-width: 35;
+  opacity: 0.27;
+}
+.shoreline .shallows {
+  stroke: var(--foam);
+  stroke-width: 21;
+  opacity: 0.2;
+}
+.shoreline .whitewater {
+  stroke: var(--foam);
+  stroke-width: 13;
+  opacity: 0.51;
+  stroke-dasharray: 14 13 4 7;
+}
+.shoreline .strand {
+  stroke: var(--sand);
+  stroke-width: 6;
+  opacity: 0.85;
+}
+.map-svg .landbase {
+  stroke: #362313;
+  stroke-width: 4;
+}
+.map-svg .landrim {
+  stroke: var(--sand);
+  stroke-width: 1.8;
+}
+.map-svg .goldtile .landrim {
+  stroke: #ffe470;
+  stroke-width: 4;
+}
+.map-svg .land.produced .landrim {
+  stroke: #fffcd1;
+  stroke-width: 5;
+}
+.map-svg .token-under {
+  fill: #1d1819a0;
+}
+.map-svg .number .outer {
+  stroke: var(--coin-rim-light);
+  fill: url(#number-rim);
+  stroke-width: 1.25;
+}
+.map-svg .number .inner {
+  fill: url(#number-face);
+  stroke: var(--coin-rim-dark);
+  stroke-width: 1.2;
+}
+.map-svg .number {
+  color: #271a11;
+}
+.map-svg .number text {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 800;
+  font-size: 23px;
+  font-variant-numeric: lining-nums;
+}
+.map-svg .number.red {
+  color: #af2417;
+}
+html[data-theme="futurism"] .map-svg .number .inner {
+  fill: url(#number-face);
+}
+html[data-theme="futurism"] .map-svg .number text,
+html[data-theme="minimal"] .map-svg .number text {
+  font-family: var(--sans);
+  font-size: 21px;
+  letter-spacing: -0.04em;
+}
+html[data-theme="futurism"] .map-svg .number:not(.red),
+html[data-theme="minimal"] .map-svg .number:not(.red) {
+  color: #102536;
+}
+html[data-theme="minimal"] .map-svg .watercell {
+  stroke: var(--sea-grid);
+}
+html[data-theme="minimal"] .map-svg .token-under {
+  display: none;
+}
+.map-svg .port-edge {
+  fill: #07131e;
+}
+.map-svg .port-face {
+  stroke: var(--sand);
+  fill: var(--port-paper);
+  stroke-width: 2.2;
+}
+.map-svg .port text {
+  font: 800 19px var(--sans);
+  letter-spacing: -0.025em;
+  fill: var(--port-ink);
+}
+.map-svg .port path {
+  fill: none;
+  stroke-linecap: round;
+}
+.map-svg .pier-bed {
+  stroke: #251d18;
+  stroke-width: 9.3;
+}
+.map-svg .pier-timber {
+  stroke: #9d6633;
+  stroke-width: 6.3;
+}
+.map-svg .pier-planks {
+  stroke: #ffdf9d;
+  stroke-width: 5;
+  stroke-linecap: butt !important;
+  stroke-dasharray: 4 2;
+}
+html[data-theme="minimal"] .map-svg .port-face {
+  stroke: #102434;
+}
+html[data-theme="futurism"] .map-svg .pier-timber {
+  stroke: #4b6a85;
+}
+html[data-theme="futurism"] .map-svg .pier-planks {
+  stroke: #d8f6ff;
+}
+.map-svg .corsair .blockade {
+  fill: #301920aa;
+  stroke: #ff9276;
+  stroke-width: 2.8;
+  stroke-dasharray: 7 4;
+}
+.map-svg .raider-body {
+  filter: drop-shadow(0 0.7px 1px #fff1b8);
+}
+.map-svg .mist-rim {
+  stroke: #e4f7ff;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  fill: #172f563d;
+}
+.map-svg .fog-sign {
+  fill: #163153aa;
+  stroke: #e4f3ffb5;
+  stroke-width: 1.4;
+}
+.map-svg .mist-cell text {
+  font:
+    700 24px Georgia,
+    serif;
+  fill: #fff9e1;
+}
+.map-svg .ridge-badge rect {
+  fill: #7d4019;
+  stroke: #ffde9b;
+  stroke-width: 1.6;
+}
+.map-svg .oasis-mark rect {
+  fill: #103c37;
+  stroke: #c4f8c4;
+  stroke-width: 1.6;
+}
+.map-svg .ore-sign rect {
+  fill: #4b260b;
+  stroke: #feda59;
+  stroke-width: 1.8;
+}
+.map-svg :is(.ridge-badge, .ore-sign, .oasis-mark) text {
+  font: 700 14px var(--sans);
+  fill: #fffbdd;
+}
+.map-svg .mission-marker,
+.map-svg .fort-mark {
+  pointer-events: visiblePainted;
+}
+.map-svg .island-painting {
+  pointer-events: none;
+}
+.map-svg .land[data-terrain="neutral"] .landrim {
+  stroke: #fff1c681;
+  stroke-width: 1.25;
+}
+.map-svg .mission-marker .post-id {
+  stroke-width: 1.45;
+}
+.map-svg .weaver .post-id {
+  fill: #371746;
+}
+.map-svg .mission-marker .village-roll {
+  fill: #411442;
+}
+.map-svg .medal-setting {
+  fill: #19313d;
+  stroke-width: 2.6;
+}
+.map-svg .post-id {
+  fill: #172432;
+  stroke: #fff5dd;
+  stroke-width: 1.2;
+}
+.map-svg .post-no {
+  fill: #fffae2;
+  font: 800 14px var(--sans);
+}
+.map-svg .village-die {
+  fill: #fff2d1;
+  stroke: #422344;
+  stroke-width: 2.2;
+}
+.map-svg .village-roll {
+  font: 800 16.8px var(--sans);
+  fill: #542051;
+}
+.map-svg .empty-stock .workshop {
+  filter: grayscale(1);
+  opacity: 0.65;
+}
+.map-svg .empty-stock .village-die {
+  fill: #bdd1d4;
+}
+.map-svg .prize.claimed {
+  opacity: 0.8;
+}
+.map-svg .liberated .ramparts {
+  opacity: 0.72;
+}
+.map-svg .sitetarget .target-face {
+  stroke: #102f36;
+  fill: #b1f9d6;
+  stroke-width: 2.8;
+}
+.map-svg .target:hover .target-face,
+.map-svg .target:focus-visible .target-face,
+.map-svg .target-face.hinted {
+  stroke: #fff9d7;
+  fill: #ffd469;
+}
+.map-svg .hextarget .target-face {
+  stroke: #79ffe4;
+  stroke-width: 3.5;
+  fill: #65ecbc19;
+}
+.map-svg .hextarget:is(:hover, :focus-visible) .target-face,
+.map-svg .hextarget .hinted {
+  fill: #ffda785c;
+  stroke: #fff1a2;
+}
+html[data-theme="minimal"] .map-svg .hextarget .target-face {
+  stroke: #123a5d;
+}
+html[data-theme="minimal"] .map-svg .hextarget:is(:hover, :focus-visible) .target-face {
+  fill: #ffe9a48a;
+  stroke: #fff6cf;
+}
+
+/* Reusable cropped illustrations. Keep the aspect of the source paintings. */
+.voyage-print {
+  display: block;
+  aspect-ratio: 1.5;
+  width: 96px;
+  flex: none;
+  background-image: url("/sea/assets/art/naval-23/scenarios.webp");
+  background-size: 300% 300%;
+  background-repeat: no-repeat;
+  border-radius: 7px;
+}
+.nautical-icon {
+  display: inline-block;
+  flex: none;
+  width: 36px;
+  aspect-ratio: 1;
+  background-size: 400% 300%;
+  background-repeat: no-repeat;
+}
+.cargo-icon {
+  background-image: url("/sea/assets/art/naval-23/cargo.webp");
+}
+.fleet-icon {
+  background-image: var(--chart-fleet);
+}
+.chart-panel .chart-top {
+  padding: clamp(22px, 3vh, 34px) 5.5% 0;
+  justify-content: flex-start;
+  gap: 20px;
+}
+.chart-top .voyage-print {
+  width: clamp(105px, 9.4vw, 145px);
+  border-radius: 9px;
+  outline: 1px solid #e7c27e;
+  outline-offset: 3px;
+}
+.chart-top .rose {
+  margin-left: auto;
+  flex: none;
+}
+.chart-top .chart-heading {
+  min-width: 0;
+}
+.chart-top .chart-meta {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.chart-top h1 {
+  line-height: 1.12;
+}
+.rec-icon {
+  position: relative;
+}
+.rec-icon .voyage-print {
+  width: 62px;
+}
+.rec-icon .rec-type {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  border-radius: 50%;
+  background: #102230;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.mission-bar strong .voyage-print {
+  width: 40px;
+  border-radius: 4px;
+}
+dialog.scenario-dialog.wide {
+  width: min(920px, 96vw);
+  max-height: min(96dvh, 960px);
+}
+.scenario-dialog .modalbody {
+  padding: 16px 21px 15px;
+  min-height: 0;
+}
+.scenario-dialog .voyage-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.scenario-dialog .voyage-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 11px;
+  background: #0c212c;
+  border: 2px solid transparent;
+  box-shadow: none;
+  position: relative;
+}
+.scenario-dialog .voyage-option .voyage-print {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-radius: 0;
+  margin-block: clamp(-36px, calc((100dvh - 975px) * 0.1), 0px);
+}
+.scenario-dialog .voyage-copy {
+  position: relative;
+  width: 100%;
+  grid-column: 1/-1;
+  padding: 10px 42px 12px 14px;
+  background: #0d232f;
+  text-align: left;
+}
+.scenario-dialog .voyage-copy b {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+.scenario-dialog .voyage-copy small {
+  margin-top: 3px;
+  color: #bed0d9;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.scenario-dialog .voyage-option .goal-tag {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  padding: 3px 8px;
+  background: #071826ed;
+  color: #ffe1a4;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.scenario-dialog .voyage-option > .ico {
+  position: absolute;
+  bottom: 24px;
+  right: 14px;
+}
+.scenario-dialog .voyage-option[aria-pressed="true"] {
+  border-color: #f0c873;
+}
+.scenario-dialog .voyage-option[aria-pressed="true"] .voyage-copy {
+  background: #283a3c;
+}
+.scenario-dialog .voyage-option:is(:hover, :focus-visible) .voyage-copy {
+  background: #264553;
+}
+.scenario-dialog .voyage-option:focus-visible {
+  outline: 2px solid #ffeeb2;
+  outline-offset: 2px;
+}
+.scenario-dialog p.note {
+  margin-top: 0;
+  font-size: 13px;
+}
+.theme-picks .theme-figure {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 1.5;
+  align-items: center;
+  justify-content: center;
+  background-size: cover;
+  margin-bottom: 6px;
+}
+.theme-figure .nautical-icon {
+  width: 45%;
+}
+.winner .voyage-print {
+  width: 129px;
+}
+.text-list.guide > .voyage-print {
+  float: right;
+  width: clamp(90px, 23vw, 158px);
+  margin: 0 0 12px 16px;
+}
+.text-list.guide > h3:nth-child(2) {
+  margin-top: 0;
+}
+.text-list.guide > .guide-index {
+  clear: both;
+}
+.voyage-intro::after {
+  content: "";
+  clear: both;
+  display: block;
+}
+.voyage-intro .voyage-print {
+  width: clamp(112px, 28vw, 170px);
+  float: left;
+  margin: 3px 16px 8px 0;
+}
+.voyage-intro p {
+  margin: 0;
+  line-height: 1.75;
+}
+.mission-doc .project {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: 0 15px;
+}
+.project > .cargo-icon {
+  width: 70px;
+  grid-row: 1/3;
+}
+.project > .job-row,
+.project > .job-cost {
+  min-width: 0;
+  grid-column: 2;
+}
+.mission-doc .job-row.with-figure {
+  justify-content: flex-start;
+}
+.job-row.with-figure > .nautical-icon {
+  width: 51px;
+}
+.job-row.with-figure > .btn {
+  margin-left: auto;
+  flex: none;
+}
+.gift-list .nautical-icon,
+.gift-list .gift-face {
+  width: 30px;
+  flex: none;
+}
+.gift-face .art {
+  font-size: 20px;
+  vertical-align: middle;
+}
+.gift-list > div > b {
+  flex: 1;
+  font-weight: 600;
+}
+.gift-list > div > small {
+  color: #b7cfd8;
+}
+@media (max-width: 1100px) {
+  .chart-panel .chart-top {
+    gap: 16px;
+    padding-inline: 5%;
+  }
+  .chart-top .chart-meta {
+    gap: 6px 12px;
+  }
+  .chart-top .voyage-print {
+    width: 98px;
+  }
+}
+@media (max-width: 930px) {
+  .chart-panel .chart-top {
+    padding: 19px 5.5% 0;
+  }
+  .chart-top .voyage-print {
+    width: 91px;
+  }
+  .preview-chart {
+    margin-block: 1px;
+  }
+}
+@media (max-width: 760px), (max-height: 605px) {
+  .scenario-dialog .voyage-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .scenario-dialog .voyage-option {
+    display: flex;
+    gap: 11px;
+    padding: 6px 8px;
+    min-height: 0;
+  }
+  .scenario-dialog .voyage-option .voyage-print {
+    width: 83px;
+    margin: 0;
+    border-radius: 6px;
+  }
+  .scenario-dialog .voyage-copy {
+    padding: 0;
+    background: none !important;
+    min-width: 0;
+  }
+  .scenario-dialog .voyage-option .goal-tag {
+    position: static;
+    padding: 0;
+    background: none;
+    color: #f5cf86;
+    font-size: 12px;
+  }
+  .scenario-dialog .voyage-option > .ico {
+    display: none;
+  }
+  .scenario-dialog .voyage-option:hover {
+    background: #224252;
+  }
+  .scenario-dialog .voyage-option[aria-pressed="true"] {
+    background: #283a3c;
+  }
+}
+@media (max-width: 680px) {
+  .chart-top .voyage-print {
+    width: 68px;
+    outline-offset: 2px;
+  }
+  .chart-panel .chart-top {
+    padding: 18px 17px 0;
+    gap: 13px;
+  }
+  .chart-top h1 {
+    font-size: 25px;
+  }
+  .chart-top .rose {
+    width: 40px;
+  }
+  .chart-top .chart-meta {
+    font-size: 12px;
+    gap: 6px 9px;
+    margin-top: 4px;
+  }
+  .chart-top .chart-meta > span {
+    gap: 3px;
+  }
+  .scenario-dialog .modalbody {
+    padding: 10px;
+  }
+  .scenario-dialog .voyage-list {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .scenario-dialog .voyage-option .voyage-print {
+    width: clamp(65px, 21vw, 92px);
+  }
+  .scenario-dialog .voyage-copy b {
+    font-size: 15px;
+  }
+  .scenario-dialog .voyage-copy small {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .mission-doc .project {
+    grid-template-columns: 50px 1fr;
+    gap: 0 10px;
+  }
+  .project > .cargo-icon {
+    width: 50px;
+  }
+  .mission-doc .project .job-cost {
+    grid-column: 1/-1;
+  }
+  .project .job-row {
+    gap: 6px;
+  }
+  .project .job-row > div {
+    min-width: 0;
+  }
+  .job-row.with-figure > .nautical-icon {
+    width: 35px;
+  }
+  .mission-bar strong .voyage-print {
+    width: 30px;
+  }
+}
+@media (max-width: 480px) {
+  .chart-top .rose {
+    display: none;
+  }
+  .chart-panel .chart-top {
+    padding-right: 13px;
+  }
+  .chart-top .chart-meta {
+    gap: 3px 8px;
+    line-height: 1.35;
+  }
+  .chart-meta > span:nth-child(3) .ico {
+    display: none;
+  }
+  .chart-top .voyage-print {
+    width: 60px;
+  }
+  .voyage-intro .voyage-print {
+    width: 106px;
+    margin-right: 10px;
+  }
+  .mission-doc .job-row.with-figure {
+    gap: 7px;
+  }
+  .mission-doc .job-row.with-figure > .btn {
+    max-width: 38%;
+    padding-inline: 8px;
+  }
+  .gift-list .nautical-icon {
+    width: 27px;
+  }
+}
+@media (max-width: 365px) {
+  .chart-top .voyage-print {
+    width: 51px;
+  }
+  .chart-panel .chart-top {
+    gap: 10px;
+    padding-inline: 15px;
+  }
+  .chart-top h1 {
+    font-size: 22px;
+  }
+  .chart-top .chart-meta .ico {
+    display: none;
+  }
+  .chart-top .chart-meta {
+    font-size: 11px;
+  }
+  .scenario-dialog .voyage-option {
+    gap: 7px;
+  }
+  .scenario-dialog .voyage-option .voyage-print {
+    width: 60px;
+  }
+  .scenario-dialog .voyage-copy small {
+    font-size: 11px;
+  }
+  .scenario-dialog .voyage-option .goal-tag {
+    max-width: 59px;
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+
+.play-map .map-tools[data-dock$="-h"] {
+  flex-direction: row;
+}
+.play-map .map-tools[data-dock^="t"] {
+  top: 10px;
+  bottom: auto;
+}
+.play-map .map-tools[data-dock*="l"] {
+  left: 10px;
+  right: auto;
+}
+@media (max-width: 700px) {
+  .play-map .map-tools[data-dock^="t"] {
+    top: 5px;
+  }
+  .play-map .map-tools[data-dock*="l"] {
+    left: 5px;
+  }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .play-map.ocean {
+    background-image: none;
+  }
+  .play-map.ocean::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background: var(--chart-ocean) center/100% 100% no-repeat;
+    width: 100cqh;
+    height: 100cqw;
+    transform: translate(-50%, -50%) rotate(90deg);
+    pointer-events: none;
+  }
+}
+
+.chart-legend .legend-cargo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 0 8px;
+}
+.legend-cargo > span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  color: #fbecd0;
+}
+.chart-legend .legend-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #ccdce7;
+  font-size: 14px;
+  line-height: 1.5;
+  margin-block: 10px;
+}
+.chart-legend .nautical-icon {
+  width: 34px;
+}
+.action-row .btn:has(.nautical-icon) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.action-row .nautical-icon,
+.decision-panel .build-row .nautical-icon {
+  width: 25px;
+}
+@media (max-width: 420px) {
+  .chart-legend .legend-cargo {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .legend-cargo > span {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .action-row .btn:has(.nautical-icon) > span {
+    gap: 4px;
+  }
+  .action-row .nautical-icon {
+    width: 20px;
+  }
+  .decision-panel .build-row .nautical-icon {
+    display: none;
+  }
+}
+@media (max-width: 364px) {
+  .action-row .btn[data-kind="ship"] .nautical-icon {
+    display: none;
+  }
+}
+
+/* Match each ship count to its on-board fleet even when the name is long. */
+#desk-seats .player-state-box.RED {
+  --fleet-x: 0%;
+}
+#desk-seats .player-state-box.BLUE {
+  --fleet-x: 33.333333%;
+}
+#desk-seats .player-state-box.ORANGE {
+  --fleet-x: 66.666667%;
+}
+#desk-seats .player-state-box.WHITE {
+  --fleet-x: 100%;
+}
+#desk-seats [data-stock="SHIPS"] svg {
+  display: none;
+}
+#desk-seats [data-stock="SHIPS"]::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: none;
+  background: var(--chart-fleet) var(--fleet-x, 0%) 0 / 400% 300% no-repeat;
+}
+@supports not (height: 100cqh) {
+  .play-map.ocean {
+    background-image: var(--chart-ocean);
+  }
+  .play-map.ocean::before {
+    display: none;
+  }
+}
+
+/* On large displays a second implicit auto row used to divide the height
+   evenly between the map and the small event line. Give the chart the
+   flexible track. Keep the mobile portrait and landscape layouts intact. */
+@media (min-width: 1121px) and (min-height: 521px) {
+  .table-shell.expanded .table {
+    grid-template-rows: minmax(0, 1fr) 34px;
+    row-gap: 4px;
+    padding-block: 5px;
+    container-type: inline-size;
+  }
+  .table-shell.expanded .mobile-line {
+    height: 34px;
+    min-width: 0;
+  }
+  .table-shell.expanded .playfield {
+    display: grid;
+    grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .table-shell.expanded .play-map {
+    grid-column: 1 / -1;
+  }
+  .table-shell.expanded :is(.mission-bar, .game-topline, .action-row) {
+    min-width: 0;
+  }
+  .table-shell.expanded .mission-bar {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .table-shell.expanded .game-topline {
+    border-bottom: 1px solid var(--thin);
+  }
+  .table-shell.expanded .action-row {
+    border-bottom: none;
+    border-right: 1px solid var(--thin);
+    flex-wrap: wrap;
+    padding: 6px;
+    gap: 7px;
+  }
+  .table-shell.expanded .action-row .btn {
+    padding-inline: 11px;
+  }
+  .table-shell.expanded #desk-hand {
+    padding: 8px;
+    gap: 10px;
+  }
+  .table-shell.expanded #desk-hand .resource-cards .card {
+    --card-size: clamp(33px, 3.6cqw, 52px);
+  }
+  /* Replay needs the entire row for its time series and transport controls. */
+  .table-shell.expanded.reviewing .playfield {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .table-shell.expanded.reviewing :is(.action-row, #desk-hand) {
+    grid-column: 1/-1;
+    border-right: 0;
+  }
+}
+.play-map .map-tools [data-do="expand"][aria-pressed="true"] {
+  color: #ffda89;
+  background: #1b3e4c;
+}

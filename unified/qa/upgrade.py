@@ -78,19 +78,25 @@ def create(base):
 
 def check(profile):
     profile.mkdir(parents=True, exist_ok=False)
-    prev, client = run(here / "build/qa/baseline/previous.exe", "2.1.0", profile)
+    version = "2.2.0" if "--from-22" in sys.argv else "2.1.1"
+    prev, client = run(here / "build/qa/baseline" / (version + ".exe"), version, profile)
     try:
         game, room, auth = create(client)
         classic = client.get(game + "/states/latest")
         old = client.get(room, headers=auth[0])
     finally:
         close(prev, client)
-    candidate = here / "build/candidate/CatanStudio.exe"
+    candidate = here / (
+        "release/CatanStudio.exe" if "--release" in sys.argv else "build/candidate/CatanStudio.exe"
+    )
     now, api = run(
-        candidate if candidate.is_file() else here / "release/CatanStudio.exe", "2.1.1", profile
+        candidate if candidate.is_file() else here / "release/CatanStudio.exe", "2.3.0", profile
     )
     try:
-        assert api.get(game + "/states/latest") == classic
+        assert len([d for d in (profile / "runtime").iterdir() if d.is_dir()]) == 2
+        assert api.get("/sea/assets/marine.css") == (here / "client/sea/marine.css").read_bytes()
+        current = api.get(game + "/states/latest")
+        assert current == classic
         assert classic["version_available"]
         assert api.get(game + "/states/7")["state_index"] == 7
         bot = classic["current_color"] in classic["bot_colors"]

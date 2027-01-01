@@ -1,0 +1,281 @@
+.common-settings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  font: inherit;
+  color: #e8eff5;
+  .table-size {
+    display: flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 10px;
+    background: #081826;
+  }
+  .table-size button,
+  select {
+    cursor: pointer;
+    min-height: 34px;
+    border-radius: 8px;
+    border: 0;
+    color: #cbd7e1;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    background: transparent;
+    padding: 5px 12px;
+  }
+  .table-size button[aria-pressed="true"] {
+    background: #efcc7e;
+    color: #192331;
+  }
+  .table-size button[aria-pressed="false"]:hover {
+    background: #193449;
+    color: white;
+  }
+  select {
+    background: #102332;
+    color: #ffe4a3;
+    border: 1px solid #486076;
+    min-height: 38px;
+    padding: 4px 6px;
+  }
+  .limit-select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    flex: 1;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 650;
+    margin: 0;
+  }
+  small {
+    width: 100%;
+    color: #afc1d1;
+    line-height: 1.4;
+    font-size: 12px;
+  }
+}
+.common-settings :is(button, select):focus-visible,
+.decision-panel button:focus-visible,
+.room-chat button:focus-visible,
+.resource-cards [role="button"]:focus-visible {
+  outline: 2px solid #ffcf70;
+  outline-offset: 2px;
+}
+.room-rules .common-settings {
+  grid-column: 1/-1;
+}
+.decision-clock {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 8px;
+  min-width: 68px;
+  background: #0e2031;
+  border: 1px solid #42596d;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #d9e6f2;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.35;
+  svg {
+    font-size: 16px;
+  }
+  &.mine {
+    border-color: #907241;
+    color: #ffdc87;
+  }
+  &.urgent {
+    background: #511f1f;
+    color: #ffcbc1;
+    border-color: #e68468;
+  }
+}
+.timeout-tag {
+  font-size: 12px;
+  color: #ffd078;
+  font-weight: 600;
+}
+@media (max-width: 560px), (max-height: 500px) {
+  .decision-clock {
+    font-size: 12px;
+    min-width: 45px;
+    gap: 1px;
+    padding: 4px;
+  }
+  .decision-clock svg {
+    font-size: 13px;
+  }
+  .timeout-tag {
+    font-size: 11px;
+  }
+  .common-settings {
+    column-gap: 8px;
+  }
+  .common-settings .table-size button {
+    padding: 5px 8px;
+  }
+}
+
+.room-chat .chat-heading button.chat-audio {
+  padding: 0 6px;
+  gap: 4px;
+  color: #bdcfdf;
+  font-size: 12px;
+  &[aria-pressed="true"] {
+    color: #f6ce76;
+  }
+}
+.seat-inventory {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #becfdc;
+  margin-top: 6px;
+  span {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+  svg {
+    font-size: 15px;
+    opacity: 0.91;
+  }
+  &:empty {
+    display: none;
+  }
+}
+.seat-presence,
+.seat-bonus {
+  font-size: 11px;
+  color: #b3c9d6;
+  line-height: 1.4;
+}
+.seat-bonus {
+  color: #f5ce78;
+  margin-top: 5px;
+}
+.seat-chance {
+  height: 3px;
+  width: 100%;
+  background: #ffffff12;
+  margin-top: 8px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.seat-chance i {
+  height: 100%;
+  display: block;
+}
+.player-state-box .score-pill__val small.vp-goal {
+  font-size: 10px;
+  color: #afc0ce;
+  font-weight: 500;
+}
+.resource-cards [role="button"] {
+  cursor: pointer;
+}
+
+.MuiDialogTitle-root .decision-clock {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+#form-clock:empty {
+  display: none;
+}
+.left-drawer-inner .players-stack .player-state-box:not(.is-current) {
+  background-color: rgba(255, 255, 255, 0.035);
+}
+.left-drawer-inner {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.left-drawer-inner .score-pill small,
+#desk-seats .score-pill small {
+  color: #becedb;
+}
+.left-drawer-inner .drawer-section-label {
+  color: #afc3d0;
+}
+.left-drawer-inner .players-stack {
+  padding: 1px;
+}
+.left-drawer-inner .log {
+  min-height: 130px;
+}
+.left-drawer-inner .seat-tag {
+  font-size: 11px;
+}
+@media (max-height: 850px) {
+  .left-drawer-inner .player-state-box {
+    padding: 6px 9px;
+    margin-bottom: 5px;
+  }
+  .left-drawer-inner .player-state-box .seat-header {
+    margin-bottom: 4px;
+  }
+  .left-drawer-inner .resource-cards {
+    min-height: 28px;
+    margin-bottom: 5px;
+  }
+  .left-drawer-inner .player-state-box .score-pill {
+    padding: 3px;
+  }
+  .left-drawer-inner .player-state-box .resource-cards .card {
+    --card-size: 23px;
+  }
+}
+@media (max-width: 500px) {
+  .game-screen .action-strip {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .game-screen .action-strip .action-result {
+    gap: 6px;
+  }
+  .game-screen .action-strip .action-mark svg {
+    font-size: 20px;
+  }
+  .game-screen .action-strip .timeout-tag {
+    max-width: 3.5em;
+    text-align: center;
+  }
+  .game-screen .actions-toolbar .placement-hint {
+    padding: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seat-flash.hit-seat {
+    border-color: #ff785c;
+    background: rgba(246, 77, 39, 0.21);
+    animation: seat-impact 0.71s 0.41s ease-out both;
+  }
+  .game-screen:has(.raid-impact) .hand-gain .card-travel,
+  .playfield:has(.raid-impact) .hand-gain .card-travel {
+    animation-delay: 0.41s;
+  }
+}
+@keyframes seat-impact {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  16%,
+  34% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+  }
+}

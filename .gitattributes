@@ -14,3 +14,5 @@
 /unified/** text=auto eol=lf
 /unified/**/*.png binary
 /unified/**/*.npz binary
+/unified/**/*.webp binary
+/unified/**/*.mp4 binary

@@ -4,6 +4,7 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict");
 const port = Number(process.argv[2]);
 const base = "http://127.0.0.1:" + port;
+const three = process.argv.includes("--three");
 const out = path.resolve(__dirname, "../build/qa", process.argv[3] || "network");
 fs.mkdirSync(out, { recursive: true });
 let b, h, g, auth;
@@ -45,6 +46,7 @@ async function main() {
   await ready(h, ".room-form");
   await h.waitForFunction(() => document.body.innerText.includes("创建并邀请好友"));
   await h.fill(".room-form input", "合并房主");
+  if (three) await h.locator(".room-rules select").first().selectOption("3");
   await click(h, '.room-form button[type="submit"]');
   const clink = await h.locator(".room-invite input[readonly]").inputValue();
   assert.ok(!clink.includes("127.0.0.1") && /\/rooms\/[A-Z0-9]{8}$/.test(clink));
@@ -53,12 +55,21 @@ async function main() {
   await g.fill(".room-form input", "同桌友人");
   await click(g, '.room-form button[type="submit"]');
   await ready(g, ".room-lobby");
+  if (three) {
+    await click(g, ".chat-trigger");
+    await g.fill(".chat-compose textarea", "开局别吞字");
+  }
   const start = h.getByRole("button", { name: /开始对局/ }).first();
   await start.waitFor();
   await snap(h, "classic-wait");
   await start.click();
   await ready(h, ".room-screen");
   await ready(g, ".room-screen");
+  if (three) {
+    assert.equal(await g.inputValue(".chat-compose textarea"), "开局别吞字");
+    assert.equal(await h.locator(".player-state-box").count(), 3);
+    await g.keyboard.press("Escape");
+  }
   await snap(g, "classic-game-mobile");
   await snap(h, "classic-game");
   await g.reload();
@@ -66,6 +77,7 @@ async function main() {
   console.log("Classic host, LAN join, fill, start and refresh OK");
   await nav(h, base + "/sea/", "#start-btn");
   await h.fill("#nickname", "海港");
+  if (three) await h.locator(".table-size button").first().click();
   await click(h, '[data-do="picker"]');
   await click(h, '[data-value="SC_FOG"]');
   await click(h, '[data-value="large"]');
@@ -80,10 +92,20 @@ async function main() {
   await h.waitForFunction(() => document.body.innerText.includes("海风"));
   await snap(h, "voyage-wait");
   await snap(g, "voyage-mobile-wait");
+  if (three) {
+    await click(g, ".chat-trigger");
+    await g.fill(".chat-compose textarea", "海上开局草稿");
+  }
   await click(h, "[data-do=start]");
   await ready(g, ".play-map");
   await ready(h, ".play-map");
   assert.equal(await g.locator(".mist-cell").count(), 24);
+  await g.waitForSelector(".sea-seat");
+  assert.equal(await g.locator(".sea-seat").count(), three ? 3 : 4);
+  if (three) {
+    assert.equal(await g.inputValue(".chat-compose textarea"), "海上开局草稿");
+    await g.keyboard.press("Escape");
+  }
   await snap(h, "voyage-game");
   await snap(g, "voyage-game-mobile");
   await g.reload();
@@ -101,6 +123,7 @@ async function main() {
   await nav(g, link, "#recover");
   await click(g, "#recover");
   await ready(g, ".play-map");
+  await g.waitForSelector(".sea-seat");
   assert.ok((await g.innerText(".seats")).includes("海风"));
   const invalid = await fetch(ip + "/studio/redeem", {
     method: "POST",
@@ -137,7 +160,10 @@ async function main() {
 }
 main()
   .catch(async (e) => {
-    console.log(e.stack?.replace(/#[-A-Za-z0-9_]{30,}/g, "#REDACTED").slice(0, 560), errors.slice(-9));
+    console.log(
+      e.stack?.replace(/#[-A-Za-z0-9_]{30,}/g, "#REDACTED").slice(0, 560),
+      errors.slice(-9),
+    );
     if (h && !h.isClosed() && !(await h.locator(".u-link").count()))
       await snap(h, "host-error").catch(() => {});
     if (g && !g.isClosed()) await snap(g, "guest-error").catch(() => {});

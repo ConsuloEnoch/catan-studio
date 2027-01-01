@@ -54,7 +54,7 @@ def start():
             )
         try:
             a = Agent(port)
-            assert a.get("/studio/state")["version"] == "2.1.1"
+            assert a.get("/studio/state")["version"] == "2.3.0"
             print("Started", round(time.monotonic() - t, 2), "seconds", flush=True)
             return child, a
         except OSError:

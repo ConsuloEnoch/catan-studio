@@ -1,0 +1,420 @@
+.chat-dialog .MuiDialog-paper {
+  background: transparent;
+  border-radius: 15px;
+}
+.MuiPopover-paper:has(.reaction-menu) {
+  background: #122737;
+  color: #e5e9ee;
+}
+#desk-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#desk-tools .studio-action-btn,
+#desk-tools .iconbutton {
+  padding: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid #ffffff27;
+  border-radius: 9px;
+  position: relative;
+  color: #d0e2ec;
+  min-height: 36px;
+  font: inherit;
+  font-size: 14px;
+}
+#desk-tools .studio-action-btn:hover,
+#desk-tools .iconbutton:hover {
+  background: #ffffff12;
+}
+#desk-tools [aria-pressed="true"],
+#desk-tools .chat-trigger[aria-expanded="true"] {
+  color: #f3ca77;
+}
+#desk-tools .chat-trigger b {
+  position: absolute;
+  min-width: 17px;
+  height: 17px;
+  font-size: 11px;
+  color: #181d26;
+  background: #f3cc77;
+  border-radius: 9px;
+  right: -4px;
+  top: -5px;
+}
+#desk-tools .chat-preview {
+  position: fixed;
+  top: 62px;
+  right: 12px;
+  z-index: 1250;
+}
+#desk-dice:empty,
+#desk-clock:empty,
+#desk-tools:empty {
+  display: none;
+}
+#desk-dice .die {
+  height: 25px;
+  width: 25px;
+  flex: none;
+  padding: 4px;
+}
+#desk-dice .roll-pair {
+  gap: 4px;
+}
+#desk-dice .settled-dice .die {
+  animation: none;
+}
+#desk-hand:has(.resource-cards .card:nth-child(9)) .sea-remain {
+  display: none;
+}
+html[data-theme="minimal"] #desk-seats .seat-name {
+  color: #eff6ff;
+}
+#desk-effects {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 9;
+}
+#desk-effects .reaction-bubbles {
+  pointer-events: none;
+}
+#desk-hand {
+  min-width: 0;
+  flex: none;
+  flex-direction: row;
+}
+#desk-hand .resource-cards {
+  margin: 0;
+  justify-content: center;
+}
+#desk-hand .empty-hand-label {
+  font-size: 13px;
+  color: #bdd1dc;
+}
+#desk-hand .dev-button {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  align-items: center;
+  min-height: 42px;
+  padding: 7px 9px;
+  height: auto;
+}
+#desk-hand .dev-button .card-art {
+  width: 28px;
+  height: 28px;
+}
+#desk-hand .dev-button b {
+  font-size: 14px;
+}
+.sea-remain {
+  color: #b9cbd7;
+  font-size: 12px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+#desk-seats {
+  min-height: 0;
+  overflow-y: auto;
+  gap: 7px;
+  padding: 2px 3px 2px 1px;
+}
+#desk-seats .player-state-box {
+  margin: 0;
+  padding: 9px;
+  overflow: hidden;
+}
+#desk-seats .player-state-box .seat-header {
+  margin-bottom: 0;
+}
+#desk-seats .player-state-box .resource-cards {
+  margin: 4px 0;
+  gap: 4px;
+}
+#desk-seats .player-state-box .card {
+  --card-size: 21px;
+}
+#desk-seats .player-state-box .card .card-micro {
+  font-size: 9px;
+}
+#desk-seats .seat-name {
+  max-width: 9em;
+}
+#desk-seats .seat-presence {
+  display: block;
+  margin: 2px 0;
+}
+#desk-seats .sea-seat {
+  cursor: pointer;
+  min-width: 0;
+}
+#desk-seats .sea-seat:hover .player-state-box {
+  background-color: #ffffff0b;
+}
+#desk-seats .sea-seat:focus-visible {
+  outline: 2px solid #f2c577;
+  outline-offset: -2px;
+}
+.compact-seat {
+  display: none;
+}
+.table .score {
+  gap: 6px;
+}
+.table .feed .tabs {
+  font-weight: 700;
+  padding: 7px 5px;
+  font-size: 14px;
+  color: #cadce3;
+}
+.table .feed .entries {
+  min-height: 0;
+}
+@media (min-width: 1280px) {
+  body:has(.chat-side) .table {
+    grid-template-columns: clamp(204px, 16vw, 246px) minmax(0, 1fr) 318px;
+  }
+  body:has(.chat-side) .table .feed {
+    visibility: hidden;
+  }
+  body:has(.chat-side) .expanded .table {
+    padding-right: 328px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1199px), (max-height: 850px) {
+  #desk-seats .seat-winrate__delta {
+    display: none;
+  }
+  #desk-seats .player-state-box {
+    padding: 6px 7px;
+  }
+  #desk-seats .seat-presence {
+    display: none;
+  }
+  #desk-seats .seat-inventory {
+    margin-top: 4px;
+  }
+  #desk-seats .seat-chance {
+    margin-top: 4px;
+  }
+  #desk-seats .seat-tag.is-turn {
+    display: none;
+  }
+}
+@media (max-width: 959px), (max-height: 650px) {
+  #desk-seats .player-state-box {
+    display: none;
+  }
+  .compact-seat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    line-height: 1.3;
+    font-size: 12px;
+    background: #ffffff08;
+    border: 1px solid #ffffff16;
+    border-radius: 9px;
+    padding: 5px;
+  }
+  .compact-seat.acting {
+    background: #f4ca7516;
+    border-color: #edc067;
+  }
+  .compact-seat div,
+  .compact-seat > span {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .compact-seat b {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .compact-seat strong {
+    margin-left: auto;
+    color: #ffe39e;
+  }
+  .compact-seat > span {
+    font-size: 11px;
+    color: #dce5e9;
+  }
+  .compact-seat .card-art {
+    width: 13px;
+    height: 13px;
+  }
+  .compact-seat small {
+    margin-left: auto;
+    font-size: 10px;
+  }
+  #desk-hand .sea-remain,
+  .studio-action-btn.room-react span,
+  #desk-tools .chat-trigger span {
+    display: none;
+  }
+  #desk-hand .resource-cards .card {
+    --card-size: 32px;
+  }
+  #desk-seats {
+    grid-template-columns: repeat(var(--player-count), minmax(0, 1fr));
+    gap: 4px;
+    padding: 0;
+  }
+}
+@media (max-width: 700px) {
+  #desk-hand {
+    padding: 6px;
+    gap: 6px;
+  }
+  #desk-hand .dev-button {
+    padding: 4px 6px;
+    min-height: 34px;
+    gap: 2px;
+  }
+  #desk-hand .dev-button span:not(.card-art) {
+    display: none;
+  }
+  #desk-hand .dev-button .card-art {
+    width: 22px;
+    height: 22px;
+  }
+  #desk-hand .resource-cards {
+    gap: 4px;
+  }
+  #desk-hand .resource-cards .card {
+    --card-size: clamp(24px, 7.6vw, 32px);
+  }
+  #desk-hand .resource-cards:has(.card:nth-child(8)) .card {
+    --card-size: clamp(22px, 6vw, 26px);
+  }
+  #desk-seats .compact-seat small {
+    display: none;
+  }
+  #desk-dice .die {
+    width: 19px;
+    height: 19px;
+    padding: 2px;
+  }
+  #desk-tools {
+    gap: 3px;
+  }
+  #desk-tools .studio-action-btn,
+  #desk-tools .iconbutton {
+    padding: 4px;
+    min-width: 30px;
+    min-height: 32px;
+  }
+  #desk-tools svg {
+    font-size: 18px;
+  }
+  .table-shell .game-topline {
+    gap: 5px;
+  }
+  .table-shell .idshare {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .table-shell .brand > strong,
+  .table-shell .brand > span {
+    display: none;
+  }
+  #desk-seats .compact-seat {
+    padding: 3px;
+    font-size: 11px;
+  }
+  #desk-seats .compact-seat > span {
+    font-size: 10px;
+  }
+  .table-shell .game-topline .turn-chip {
+    font-size: 11px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #desk-hand {
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px;
+  }
+  #desk-hand .resource-cards .card {
+    --card-size: 23px;
+  }
+  #desk-hand .dev-button {
+    min-height: 32px;
+    padding: 3px;
+  }
+  #desk-hand .dev-button .card-art {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// Keep effects one level above the cropped nested SVG. Applying a filter
+// directly to the viewport can make Chromium draw the entire source atlas.
+.map-svg .house-model,
+.map-svg [data-pawn="robber"],
+.map-svg .vessel-body {
+  filter: drop-shadow(0 1px 1px #001224) drop-shadow(0 0 1px white);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-svg .placed.house .house-model,
+  .map-svg .placed .ship-model {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: sea-place 0.54s cubic-bezier(0.25, 0.8, 0.36, 1);
+  }
+  .map-svg .edge-piece.placed .road-piece {
+    transform-origin: left center;
+    transform-box: fill-box;
+    animation: sea-road 0.45s ease-out;
+  }
+  .map-svg .land.produced .number {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: sea-token-hop 1.32s 0.25s ease-out;
+  }
+}
+@keyframes sea-place {
+  from {
+    transform: translateY(-60%) scale(1.55);
+    opacity: 0.35;
+  }
+  56% {
+    transform: translateY(3%) scale(0.9);
+  }
+  78% {
+    transform: scale(1.12);
+  }
+}
+@keyframes sea-road {
+  from {
+    transform: scaleX(0.04);
+  }
+  85% {
+    transform: scaleX(1.04);
+  }
+}
+@keyframes sea-token-hop {
+  25%,
+  50% {
+    transform: translateY(-8%) scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-svg .placed {
+    animation: none;
+  }
+}

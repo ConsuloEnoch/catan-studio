@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>航海素材图鉴 · 2.3.0</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --ink: #f6f0e6;
+        --muted: #bed0d5;
+        --gold: #ffcf79;
+        --line: #304853;
+        --back: #081923;
+        --stage: #112e3b;
+        background: var(--back);
+        color: var(--ink);
+        font:
+          15px/1.55 "Microsoft YaHei",
+          "PingFang SC",
+          sans-serif;
+      }
+      body,
+      h1,
+      h2,
+      p,
+      figure {
+        margin: 0;
+      }
+      main {
+        width: min(93%, 1280px);
+        margin: auto;
+        padding: 20px 0 50px;
+      }
+      header,
+      nav,
+      .row,
+      .controls,
+      .entry,
+      .actions,
+      .head,
+      .switch {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      .actions,
+      .head {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        padding-bottom: 18px;
+      }
+      h1,
+      h2 {
+        font-family: "Songti SC", "SimSun", serif;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      h2 {
+        font-size: 23px;
+      }
+      h1 span {
+        display: block;
+        color: var(--gold);
+        font:
+          14px/1.8 "Microsoft YaHei",
+          sans-serif;
+        letter-spacing: 0.06em;
+      }
+      .signet {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .signet img {
+        width: 84px;
+      }
+      .controls {
+        gap: 12px;
+      }
+      input,
+      select,
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      input,
+      select,
+      button {
+        background: transparent;
+        border: 0;
+        border-radius: 5px;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      input,
+      select,
+      .shade,
+      .actions button,
+      .actions a,
+      .head button {
+        min-height: 41px;
+        border: 1px solid var(--line);
+        background: #0e2431;
+        padding: 7px 14px;
+        text-decoration: none;
+        border-radius: 6px;
+      }
+      input {
+        width: 205px;
+      }
+      input::placeholder {
+        color: var(--muted);
+      }
+      :focus-visible {
+        outline: 2px solid #8ce0d7;
+        outline-offset: 2px;
+      }
+      nav {
+        gap: 20px;
+      }
+      nav button {
+        padding: 12px 2px;
+        color: var(--muted);
+        font-weight: 600;
+        border-radius: 0;
+        border-bottom: 2px solid transparent;
+      }
+      button:hover,
+      a:hover {
+        color: var(--gold);
+      }
+      nav button[aria-pressed="true"] {
+        border-color: var(--gold);
+        color: var(--gold);
+      }
+      .row {
+        border-block: 1px solid var(--line);
+        margin-bottom: 17px;
+        font-size: 14px;
+      }
+      .result {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      section {
+        padding-top: 10px;
+      }
+      section h2 {
+        margin: 0 0 15px;
+      }
+      section + section {
+        margin-top: 24px;
+        border-top: 1px solid var(--line);
+        padding-top: 24px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 18px 13px;
+      }
+      .entry {
+        min-width: 0;
+        flex-direction: column;
+        gap: 8px;
+        padding: 0;
+        text-align: left;
+      }
+      figure {
+        width: 100%;
+        aspect-ratio: 1.28;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        background: var(--stage);
+        border-radius: 5px;
+      }
+      figure img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        min-height: 0;
+        min-width: 0;
+      }
+      figure.icon img {
+        width: 68%;
+        height: 80%;
+      }
+      .entry:hover figure {
+        outline: 1px solid var(--gold);
+        outline-offset: 1px;
+      }
+      .caption {
+        font-size: 14px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 4px;
+        width: 100%;
+        padding: 0 4px;
+      }
+      .caption small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .grid.wide {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .grid.wide figure {
+        aspect-ratio: 1.5;
+      }
+      .grid.squares figure {
+        aspect-ratio: 1;
+      }
+      .light {
+        --stage: #f0ede6;
+      }
+      .shade[aria-pressed="true"] {
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+      #empty {
+        color: var(--muted);
+        padding: 40px 0;
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      dialog {
+        background: #0b1e29;
+        padding: 20px;
+        color: inherit;
+        border: 1px solid #436473;
+        border-radius: 10px;
+        width: min(750px, 96vw);
+        max-height: 96dvh;
+      }
+      dialog::backdrop {
+        background: #020b11df;
+      }
+      .head {
+        margin-bottom: 14px;
+      }
+      .head button {
+        padding: 0 10px;
+        font-size: 23px;
+        width: 41px;
+        line-height: 1;
+      }
+      #detail figure {
+        aspect-ratio: auto;
+        height: min(54vh, 465px);
+        margin-top: 12px;
+      }
+      #detail figure.icon img {
+        width: auto;
+        height: auto;
+        max-height: 94%;
+        max-width: 94%;
+      }
+      .save-tip {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 10px;
+      }
+      #path {
+        font-size: 13px;
+        color: var(--muted);
+        word-break: break-word;
+      }
+      .actions {
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+      .switch {
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .actions a#save {
+        background: var(--gold);
+        color: var(--back);
+        border: 0;
+        font-weight: 700;
+      }
+      @media (max-width: 1030px) {
+        .grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .signet img {
+          width: 66px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        .controls {
+          gap: 6px;
+        }
+        input {
+          width: 150px;
+        }
+        .caption {
+          font-size: 13px;
+        }
+        nav {
+          gap: 13px;
+        }
+      }
+      @media (max-width: 760px) {
+        main {
+          padding-top: 10px;
+        }
+        header {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 11px;
+          padding-bottom: 12px;
+        }
+        .controls {
+          width: 100%;
+        }
+        input {
+          flex: 1;
+          min-width: 0;
+        }
+        input,
+        select,
+        .shade {
+          padding: 6px 9px;
+          font-size: 13px;
+        }
+        .row {
+          display: block;
+        }
+        .result {
+          display: block;
+          padding: 8px 0 10px;
+          font-size: 12px;
+        }
+        nav {
+          gap: 6px;
+          flex-wrap: wrap;
+          justify-content: space-between;
+        }
+        nav button {
+          font-size: 13px;
+          padding: 10px 0 7px;
+        }
+        .grid {
+          gap: 13px 7px;
+        }
+        .caption {
+          display: block;
+          text-align: center;
+        }
+        .caption small {
+          display: block;
+        }
+        .grid.wide {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        figure {
+          aspect-ratio: 1;
+        }
+        #detail figure {
+          height: min(40vh, 360px);
+        }
+        dialog {
+          padding: 14px;
+        }
+        .actions button,
+        .actions a {
+          font-size: 13px;
+          padding: 9px;
+        }
+        .switch {
+          gap: 5px;
+        }
+        .actions {
+          justify-content: center;
+        }
+        h2 {
+          font-size: 20px;
+        }
+      }
+      @media (max-width: 380px) {
+        nav button {
+          font-size: 12px;
+        }
+        .shade,
+        select {
+          padding: 5px;
+        }
+        input {
+          width: 90px;
+        }
+        .controls {
+          gap: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body data-raw="source/" data-atlas="../client/sea/art/naval-23/">
+    <main>
+      <header>
+        <div class="signet">
+          <img src="individual/mucha/fleet/red.png" alt="" />
+          <h1>航海素材图鉴<span>卡坦岛工作台　2.3.0</span></h1>
+        </div>
+        <div class="controls">
+          <input
+            id="find"
+            type="search"
+            placeholder="查找船只、海岛或剧本"
+            aria-label="查找素材"
+            autocomplete="off"
+          />
+          <select aria-label="主题" id="skin">
+            <option value="">全部主题</option>
+            <option value="mucha">穆夏</option>
+            <option value="futurism">未来主义</option>
+            <option value="minimal">极简</option>
+            <option value="shared">通用</option>
+          </select>
+          <button class="shade" aria-pressed="false">浅色衬底</button>
+        </div>
+      </header>
+      <div class="row">
+        <nav aria-label="素材类别">
+          <button data-group="" aria-pressed="true">全部</button>
+          <button data-group="fleet">船队与任务</button>
+          <button data-group="cargo">货物与奇观</button>
+          <button data-group="scenarios">剧本</button>
+          <button data-group="charts">海图</button>
+        </nav>
+        <span id="count" class="result" aria-live="polite">96 张 PNG</span>
+      </div>
+      <div id="grid"></div>
+      <p id="empty" hidden>没有匹配的图案。<button id="clear">清除筛选</button></p>
+    </main>
+    <dialog id="detail" aria-labelledby="name">
+      <div class="head">
+        <h2 id="name"></h2>
+        <button aria-label="关闭" id="close">×</button>
+      </div>
+      <p id="path"></p>
+      <figure id="mat"><img id="picture" alt="" /></figure>
+      <p class="save-tip">在预览图上右键或长按即可另存。单图也在 individual 文件夹里。</p>
+      <div class="actions">
+        <div class="switch">
+          <button id="prev" aria-label="上一张">←</button
+          ><button id="next" aria-label="下一张">→</button>
+          <button class="shade" aria-pressed="false">浅色衬底</button>
+        </div>
+        <div class="switch">
+          <a id="original" target="_blank" rel="noopener">原画</a>
+          <a id="atlas" target="_blank" rel="noopener">图集</a>
+          <a id="save" target="_blank" rel="noopener">打开 PNG ↗</a>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const styles = { mucha: "穆夏", futurism: "未来主义", minimal: "极简", shared: "通用" };
+      const sections = [
+        [
+          "fleet",
+          "船队与任务",
+          "red blue orange white pirate anchor fort weaver gold cloth chest oasis",
+          "红方船 蓝方船 橙方船 白方船 海盗 船锚 要塞 织村 金块 布匹 宝箱 绿洲",
+        ],
+        [
+          "cargo",
+          "货物与奇观",
+          "wood clay wool grain ore medal frigate lighthouse aqueduct bridge academy shipyard",
+          "木材 砖块 羊毛 小麦 矿石 徽记 战船 潮声灯塔 山间水渠 跨海长桥 群星学宫 远洋船坞",
+        ],
+        [
+          "scenarios",
+          "剧本插画",
+          "SC_NSHO SC_4ISL SC_FOG SC_TTD SC_FTRI SC_CLVI SC_PIRI SC_WOND SC_NEW",
+          "海岬远航 四岛航线 雾海寻踪 穿越沙脊 遗珠部落 织湾商路 海盗要塞 海上奇观 自由新世界",
+        ],
+        [
+          "outposts",
+          "中立岛与沙脊",
+          "palms indigo headland waterfall terraces dunes arch basalt grotto",
+          "棕榈海岛 织湾花田 要塞海岬 瀑布 梯田石桥 沙脊 海蚀拱门 玄武岩柱 海蚀洞",
+        ],
+        ["exploration", "探索地形", "gold-mine fog beach", "金矿 雾海 沙滩"],
+        ["waters", "海面", "ocean", "海面"],
+      ];
+      const themes = ["mucha", "futurism", "minimal"],
+        all = [];
+      for (const [sheet, section, files, names] of sections) {
+        const ids = files.split(" ");
+        const labels = names.split(" ");
+        const shared = ["scenarios", "cargo"].includes(sheet);
+        ids.forEach((id, slot) => {
+          for (const skin of shared ? ["shared"] : themes) {
+            const prefix = (shared ? "" : skin + "/") + sheet;
+            const source = {
+              fleet: "fleet-" + skin,
+              cargo: "cargo-wonders",
+              scenarios: "scenarios",
+              outposts: ["outposts", "hinterlands", "headlands"][Math.floor(slot / 3)],
+              exploration: "terrain-extra",
+              waters: "ocean-" + skin,
+            }[sheet];
+            all.push({
+              id,
+              slot,
+              skin,
+              section,
+              sheet,
+              prefix,
+              source,
+              title: labels[slot],
+              group: ["outposts", "exploration", "waters"].includes(sheet) ? "charts" : sheet,
+              file: "individual/" + prefix + "/" + id + ".png",
+              icon: ["fleet", "cargo"].includes(sheet),
+            });
+          }
+        });
+      }
+      const shades = [...document.querySelectorAll(".shade")];
+      const categories = [...document.querySelectorAll("nav button")];
+      const meta = document.body.dataset;
+      let visible = [],
+        index = 0,
+        category = "";
+      function filter() {
+        const query = $("find").value.trim().toLowerCase();
+        const skin = $("skin").value;
+        visible = all.filter(
+          (a) =>
+            (!skin || a.skin === skin) &&
+            (!category || a.group === category) &&
+            [a.title, a.id, a.section, styles[a.skin], a.source, a.prefix]
+              .join(" ")
+              .toLowerCase()
+              .includes(query),
+        );
+        $("count").textContent = visible.length + " / " + all.length + " 张 PNG";
+        $("empty").hidden = visible.length > 0;
+        categories.forEach((b) => b.setAttribute("aria-pressed", b.dataset.group === category));
+        $("grid").replaceChildren();
+        let grid, current;
+        for (const [i, a] of visible.entries()) {
+          if (current !== a.sheet) {
+            current = a.sheet;
+            const section = document.createElement("section");
+            const title = document.createElement("h2");
+            title.textContent = a.section;
+            grid = document.createElement("div");
+            grid.className = "grid " + (a.icon ? "" : current === "exploration" ? "squares" : "wide");
+            section.append(title, grid);
+            $("grid").append(section);
+          }
+          const b = document.createElement("button");
+          b.className = "entry";
+          const fig = document.createElement("figure");
+          if (a.icon) fig.className = "icon";
+          const img = new Image();
+          img.src = a.file;
+          img.alt = "";
+          img.decoding = "async";
+          fig.append(img);
+          const caption = document.createElement("span");
+          caption.className = "caption";
+          const name = document.createElement("span");
+          name.textContent = a.title;
+          const theme = document.createElement("small");
+          theme.textContent = styles[a.skin];
+          caption.append(name, theme);
+          b.append(fig, caption);
+          grid.append(b);
+          b.onclick = () => openImage(i);
+        }
+      }
+      function openImage(i) {
+        index = (i + visible.length) % visible.length;
+        const a = visible[index],
+          img = $("picture");
+        $("mat").classList.toggle("icon", a.icon);
+        $("name").textContent = a.title + " · " + styles[a.skin];
+        $("save").href = a.file;
+        $("original").href = meta.raw + a.source + ".png";
+        $("atlas").href = meta.atlas + a.prefix + ".webp";
+        $("path").textContent = a.file;
+        img.alt = a.title;
+        img.onload = () => {
+          $("path").textContent =
+            a.file + "　·　" + img.naturalWidth + " × " + img.naturalHeight + " px";
+        };
+        img.src = a.file;
+        $("prev").disabled = $("next").disabled = visible.length < 2;
+        if (!$("detail").open) $("detail").showModal();
+      }
+      $("close").onclick = () => $("detail").close();
+      $("detail").onkeydown = (e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          openImage(index + (e.key === "ArrowLeft" ? -1 : 1));
+        }
+      };
+      $("prev").onclick = () => openImage(index - 1);
+      $("next").onclick = () => openImage(index + 1);
+      $("skin").onchange = filter;
+      $("find").oninput = filter;
+      $("clear").onclick = () => {
+        $("skin").value = "";
+        $("find").value = "";
+        category = "";
+        filter();
+      };
+      categories.forEach(
+        (b) =>
+          (b.onclick = () => {
+            category = b.dataset.group;
+            filter();
+          }),
+      );
+      shades.forEach(
+        (b) =>
+          (b.onclick = () => {
+            const enabled = document.body.classList.toggle("light");
+            shades.forEach((button) => button.setAttribute("aria-pressed", enabled));
+          }),
+      );
+      filter();
+    </script>
+  </body>
+</html>
